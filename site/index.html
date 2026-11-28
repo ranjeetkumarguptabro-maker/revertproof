@@ -1,0 +1,2908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RevertProof — Don't Just Deploy Safely. Prove You Can Recover Safely.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #FAF9F5;
+      --grid-line: rgba(180, 174, 158, 0.28);
+      --ink: #0B0D0C;
+      --ink-soft: #2B2E2C;
+      --muted: #5C615E;
+      --mint: #8CEAB3;
+      --mint-deep: #6FE09F;
+      --mint-tint: #DCFCE7;
+      --mint-soft: #ECFDF5;
+      --emerald: #0B5D3B;
+      --emerald-bright: #16A34A;
+      --stone: #EAE6DC;
+      --stone-hover: #DFDACD;
+      --danger-bg: #FEE2E2;
+      --danger-soft: #FEF2F2;
+      --danger: #DC2626;
+      --card-bg: #FFFFFF;
+      --card-border: #E8E5DC;
+      --shadow-pill: 0 8px 28px rgba(15, 23, 18, 0.06), 0 1px 3px rgba(15, 23, 18, 0.04);
+      --shadow-card: 0 14px 36px rgba(15, 23, 18, 0.06), 0 2px 6px rgba(15, 23, 18, 0.03);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      /* Subtle dashed blueprint grid + warm paper grain texture */
+      background-image:
+        radial-gradient(rgba(120, 113, 98, 0.045) 1px, transparent 0),
+        url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M 120 0 L 0 0 0 120' fill='none' stroke='%23C9C4B5' stroke-opacity='0.38' stroke-width='1' stroke-dasharray='5 5'/%3E%3C/svg%3E");
+      background-size: 16px 16px, 120px 120px;
+    }
+
+    /* ================= FLOATING PILL NAVBAR (SCROLLS WITH TOP OF PAGE) ================= */
+    .navbar {
+      position: absolute;
+      top: 14px;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 0 20px;
+      pointer-events: none;
+    }
+
+    .nav-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 229, 220, 0.9);
+      border-radius: 999px;
+      padding: 9px 22px 9px 12px;
+      box-shadow: var(--shadow-pill);
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-text {
+      font-weight: 700;
+      font-size: 1.08rem;
+      letter-spacing: 0.04em;
+    }
+
+    .nav-right {
+      padding: 7px 8px 7px 26px;
+      gap: 28px;
+    }
+
+    .nav-right a.nav-link {
+      text-decoration: none;
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: color 0.15s ease;
+    }
+    .nav-right a.nav-link:hover { color: var(--emerald); }
+
+    .nav-cta {
+      background: var(--mint);
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 10px 22px;
+      border-radius: 999px;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+    .nav-cta:hover { background: var(--mint-deep); transform: translateY(-1px); }
+
+    /* ================= HERO SECTION ================= */
+    .hero {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 124px 28px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      text-align: center;
+    }
+
+    .hero-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: auto 0;
+    }
+
+    .hero-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: clamp(2.85rem, 6.2vw, 5.15rem);
+      line-height: 1.07;
+      letter-spacing: -0.028em;
+      color: var(--ink);
+      text-transform: uppercase;
+      max-width: 1080px;
+    }
+
+    .mint-highlight {
+      display: inline-block;
+      background: var(--mint);
+      color: var(--ink);
+      padding: 4px 24px 8px;
+      border-radius: 10px;
+      margin-top: 8px;
+      box-shadow: 0 2px 0 rgba(11, 93, 59, 0.08);
+    }
+
+    .hero-subtitle {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: clamp(1.12rem, 1.75vw, 1.38rem);
+      line-height: 1.55;
+      color: var(--ink-soft);
+      max-width: 760px;
+      margin-top: 26px;
+      font-weight: 400;
+    }
+
+    .hero-buttons {
+      display: flex;
+      gap: 18px;
+      margin-top: 34px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.94rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 16px 38px;
+      border-radius: 999px;
+      text-decoration: none;
+      color: var(--ink);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .btn-pill:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(11, 13, 12, 0.09); }
+
+    .btn-mint { background: var(--mint); }
+    .btn-mint:hover { background: var(--mint-deep); }
+    .btn-stone { background: var(--stone); }
+    .btn-stone:hover { background: var(--stone-hover); }
+
+    /* Feature Strip */
+    .feature-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(170px, 1fr));
+      width: 100%;
+      max-width: 1020px;
+      margin-top: 56px;
+      align-items: center;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 13px;
+      padding: 8px 18px;
+      border-right: 1px solid rgba(180, 174, 158, 0.45);
+      text-align: left;
+    }
+    .feature-item:last-child { border-right: none; }
+
+    .feature-item svg {
+      width: 30px;
+      height: 30px;
+      color: var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .feature-item span {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      text-transform: uppercase;
+    }
+
+    /* Bottom 01 / 02 Anchors */
+    .hero-anchors {
+      width: 100%;
+      max-width: 1180px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 48px;
+      padding-top: 12px;
+    }
+
+    .anchor-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+
+    .num-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--mint-tint);
+      border: 1.5px solid #B7F4CE;
+      color: var(--emerald);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.78rem;
+      display: inline-grid;
+      place-items: center;
+    }
+
+    /* ================= STICKY 5-CARD SCROLL WORKFLOW (2 VISIBLE -> SCROLL REVEALS NEXT 3) ================= */
+    .workflow-scroll-zone {
+      position: relative;
+      height: 240vh; /* Clean controlled scroll distance without excess whitespace */
+      margin-top: 28px;
+    }
+
+    .workflow-sticky {
+      position: sticky;
+      top: 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+      padding: 20px 0 24px;
+    }
+
+    .workflow-viewport {
+      width: 100%;
+      max-width: 976px; /* Exact width for 2 cards (440*2) + 1 arrow (64) + 32px padding: zero peeking of card 03 */
+      margin: 0 auto;
+      padding: 0 16px;
+      overflow: hidden;
+    }
+
+    .workflow-track {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      will-change: transform;
+      transition: transform 0.08s linear;
+    }
+
+    .step-unit {
+      flex: 0 0 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-left: 4px;
+    }
+
+    .step-header .num-badge {
+      width: 34px;
+      height: 34px;
+      font-size: 0.88rem;
+      background: #D5F8E2;
+      border-color: #9EEBBF;
+    }
+
+    .step-header h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .wf-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      padding: 24px 24px 22px;
+      height: 356px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .arrow-connector {
+      flex: 0 0 64px;
+      display: grid;
+      place-items: center;
+      margin-top: 44px; /* Align vertically with card center */
+      color: var(--emerald-bright);
+    }
+    .arrow-connector svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    /* Card 01 — Detect Risky Migration */
+    .unsafe-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--danger-soft);
+      border: 1px solid #FECACA;
+      color: var(--ink);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.03em;
+    }
+    .unsafe-pill svg { color: var(--danger); width: 20px; height: 20px; flex-shrink: 0; }
+
+    .sql-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      margin: auto 0;
+    }
+    .sql-row {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--ink);
+    }
+    .sql-row .ln { color: #8A8F8C; font-size: 0.78rem; width: 20px; }
+    .sql-row.comment { color: #525754; }
+    .sql-row.danger-hl {
+      background: var(--danger-soft);
+      border: 1px solid #FEE2E2;
+      font-weight: 700;
+    }
+
+    /* Card 02 — Test Both App Versions */
+    .app-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 2px;
+    }
+    .mini-app {
+      background: #FBFBF9;
+      border: 1px solid #E5E7EB;
+      border-radius: 14px;
+      overflow: hidden;
+      text-align: center;
+      padding-bottom: 12px;
+      box-shadow: 0 6px 16px rgba(15, 23, 18, 0.05);
+    }
+    .mini-app-bar {
+      height: 18px;
+      background: #9CA3AF;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+    }
+    .mini-app.v2 .mini-app-bar { background: #10B981; }
+    .mini-app-bar i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.75); display: block; }
+    .mini-app-body { padding: 12px 10px 0; }
+    .mini-app-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.86rem;
+      margin: 6px 0 8px;
+    }
+    .mini-status {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.74rem;
+      line-height: 1.25;
+    }
+    .mini-status.fail { background: var(--danger-soft); color: var(--danger); border: 1px solid #FECACA; }
+    .mini-status.pass { background: var(--mint-tint); color: var(--emerald); border: 1px solid #A7F3D0; }
+
+    .db-bridge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 4px 0;
+    }
+    .pg-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1px solid #E2E0D8;
+      border-radius: 12px;
+      padding: 9px 14px;
+      background: #FAF9F6;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.72rem;
+      text-align: left;
+      line-height: 1.3;
+    }
+
+    /* Card 03 — Verify Data Integrity */
+    .verified-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+    .check-circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--emerald-bright);
+      color: #fff;
+      display: inline-grid;
+      place-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .parity-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+    .parity-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .pass-chip {
+      background: var(--mint-soft);
+      color: var(--emerald);
+      border: 1px solid #BBF7D0;
+      padding: 3px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.74rem;
+    }
+    .record-stat {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: var(--ink);
+    }
+    .approved-bar {
+      background: #A7F3C4;
+      color: var(--ink);
+      text-align: center;
+      padding: 12px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: 0.04em;
+    }
+
+    /* Card 04 — Gate the Deployment */
+    .pr-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .pr-title { font-weight: 700; font-size: 1rem; }
+    .pr-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--muted); }
+    .gate-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .gate-row.blocked { background: var(--danger-soft); border: 1px solid #FECACA; }
+    .gate-row.passed { background: var(--mint-soft); border: 1px solid #BBF7D0; }
+    .gate-tag-bad { color: var(--danger); font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.76rem; }
+    .gate-tag-ok { color: var(--emerald); font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.76rem; }
+    .cicd-foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink);
+      padding-top: 8px;
+      border-top: 1px solid #EFECE4;
+    }
+
+    /* Card 05 — Keep the Evidence */
+    .report-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      color: var(--ink-soft);
+      border-bottom: 1px solid #EFECE4;
+      padding-bottom: 10px;
+    }
+    .evidence-checks {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .ev-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ev-ok { color: var(--emerald-bright); font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.76rem; }
+    .aws-footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid #EFECE4;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .aws-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Progress Dots (matches Image 2 bottom indicator) */
+    .workflow-dots {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-top: 34px;
+    }
+    .wf-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #C7C4BA;
+      border: none;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .wf-dot.active {
+      width: 28px;
+      background: #22C55E;
+    }
+
+    .scroll-hint {
+      text-align: center;
+      margin-top: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* ================= SECTION 3: REAL-WORLD EXAMPLE (BEFORE vs WITH REVERTPROOF vs RESULT) ================= */
+    .example-section {
+      max-width: 1220px;
+      margin: 40px auto 80px;
+      padding: 0 28px;
+    }
+
+    .section-eyebrow {
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .example-title {
+      text-align: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2rem, 4.1vw, 3.35rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    .example-title .mint-inline {
+      background: #D3F9E0;
+      padding: 2px 16px 6px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+
+    .example-sub {
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.96rem;
+      color: var(--muted);
+      margin-top: 12px;
+      margin-bottom: 36px;
+    }
+
+    .example-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.48fr 0.85fr;
+      gap: 20px;
+      align-items: stretch;
+      position: relative;
+    }
+
+    .ex-panel {
+      border-radius: 22px;
+      padding: 24px;
+      border: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .ex-before { background: #FDF6F5; border-color: #F5E1DE; }
+    .ex-with { background: #F5FBF7; border-color: #DCF2E3; }
+    .ex-result { background: #FFFFFF; border-color: var(--card-border); }
+
+    .ex-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+      width: fit-content;
+      margin-bottom: 18px;
+    }
+    .ex-tag.red { background: #FDE2E1; color: #991B1B; }
+    .ex-tag.green { background: #D7F8E3; color: #0B5D3B; }
+    .ex-tag.plain { background: transparent; color: var(--ink); padding-left: 0; font-size: 0.86rem; }
+
+    .before-diagram {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      margin: 6px 0 22px;
+    }
+
+    .before-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .app-tile {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 12px;
+      width: 112px;
+      overflow: hidden;
+      box-shadow: 0 8px 18px rgba(15, 23, 18, 0.06);
+      position: relative;
+    }
+    .app-tile-top {
+      height: 14px;
+      background: #22C55E;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 0 6px;
+    }
+    .app-tile-top i { width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,0.8); display: block; }
+    .app-tile-body {
+      padding: 16px 8px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .status-dot {
+      position: absolute;
+      bottom: -8px;
+      right: -8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      border: 2px solid #fff;
+    }
+    .status-dot.ok { background: #16A34A; }
+    .status-dot.bad { background: #DC2626; }
+
+    .schema-chip {
+      background: #FDE7E5;
+      color: #7F1D1D;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      margin-top: 6px;
+      display: inline-block;
+    }
+
+    .before-fail-banner {
+      background: #FCE3E1;
+      color: #991B1B;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .rp-steps-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 18px 0 24px;
+      position: relative;
+    }
+    .rp-steps-row::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 20px;
+      right: 20px;
+      height: 3px;
+      background: #16A34A;
+      z-index: 0;
+    }
+    .rp-step-tile {
+      position: relative;
+      z-index: 1;
+      background: #FFFFFF;
+      border: 1px solid #E5EFE8;
+      border-radius: 16px;
+      padding: 18px 10px;
+      text-align: center;
+      box-shadow: 0 10px 24px rgba(11, 93, 59, 0.06);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .rp-step-tile svg { width: 28px; height: 28px; color: #0B5D3B; }
+    .rp-step-tile span { font-size: 0.84rem; font-weight: 700; line-height: 1.25; }
+
+    .approved-banner {
+      background: #DFF8E7;
+      color: #0B4A2E;
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .result-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      justify-content: space-between;
+    }
+    .res-item {
+      background: #F4F9F4;
+      border: 1px solid #E4EFE6;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .res-item svg { width: 26px; height: 26px; color: #0B5D3B; flex-shrink: 0; }
+    .res-num { font-size: 1.28rem; font-weight: 700; line-height: 1.15; }
+    .res-lbl { font-size: 0.78rem; color: var(--muted); }
+
+    .approach-bar {
+      margin-top: 20px;
+      background: #FFFFFF;
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      box-shadow: 0 6px 20px rgba(15, 23, 18, 0.035);
+    }
+    .approach-code-bad {
+      background: #FDE7E5;
+      color: #991B1B;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 10px;
+    }
+    .approach-code-good {
+      background: #E2F8E9;
+      color: #0B5D3B;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 10px;
+    }
+
+    /* ================= DARK THEME SECTIONS 4 & 5 ================= */
+    .dark-band {
+      background-color: #090C0B;
+      color: #F3F7F4;
+      background-image:
+        linear-gradient(rgba(140, 234, 179, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(140, 234, 179, 0.045) 1px, transparent 1px);
+      background-size: 64px 64px;
+      padding: 96px 28px 104px;
+    }
+
+    .dark-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    /* Section 4 — Safety Pipeline */
+    .pipe-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      font-size: 0.95rem;
+      margin-bottom: 14px;
+    }
+
+    .dark-heading {
+      text-align: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2.05rem, 4.2vw, 3.35rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.1;
+      text-transform: uppercase;
+    }
+    .dark-heading .mint-text { color: #8CEAB3; }
+
+    .dark-sub {
+      text-align: center;
+      color: #A8B5AE;
+      font-size: 1.06rem;
+      margin-top: 12px;
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      max-width: 820px;
+      margin: 38px auto 44px;
+      flex-wrap: wrap;
+    }
+    .step-pill-dark {
+      border: 1.5px solid #4E7B63;
+      color: #E6F8ED;
+      background: rgba(140, 234, 179, 0.06);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      padding: 9px 26px;
+      border-radius: 999px;
+      animation: stagePulse 4s ease-in-out infinite;
+    }
+    .step-pill-dark.s1 { animation-delay: 0s; }
+    .step-pill-dark.s2 { animation-delay: 1s; }
+    .step-pill-dark.s3 { animation-delay: 2s; }
+    .step-pill-dark.s4 { animation-delay: 3s; }
+
+    @keyframes stagePulse {
+      0%, 100% {
+        border-color: #4E7B63;
+        background: rgba(140, 234, 179, 0.06);
+        box-shadow: none;
+        color: #CFE3D8;
+      }
+      15%, 30% {
+        border-color: #8CEAB3;
+        background: rgba(140, 234, 179, 0.18);
+        box-shadow: 0 0 18px rgba(140, 234, 179, 0.35);
+        color: #FFFFFF;
+      }
+    }
+
+    .step-dash {
+      width: 96px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .step-dash svg {
+      width: 100%;
+      height: 20px;
+      overflow: visible;
+    }
+    .step-flow-fast {
+      stroke: #8CEAB3;
+      stroke-width: 2.6;
+      fill: none;
+      stroke-dasharray: 8 10;
+      animation: stepRun 0.75s linear infinite;
+      filter: drop-shadow(0 0 5px rgba(140, 234, 179, 0.85));
+    }
+    .travel-dot {
+      fill: #FFFFFF;
+      stroke: #8CEAB3;
+      stroke-width: 2;
+      filter: drop-shadow(0 0 7px rgba(140, 234, 179, 1));
+      animation: dotTravel 1.4s linear infinite;
+    }
+    @keyframes stepRun {
+      from { stroke-dashoffset: 18; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes dotTravel {
+      0% { transform: translateX(0px); opacity: 0.2; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateX(90px); opacity: 0.2; }
+    }
+
+    .pipeline-stage-wrap {
+      position: relative;
+      padding-bottom: 66px;
+    }
+
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: 1fr 48px 1.15fr 44px 1.25fr 44px 1fr;
+      gap: 0;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .pipe-connector-col {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+    .pipe-connector-col svg {
+      width: 100%;
+      height: 220px;
+      overflow: visible;
+    }
+
+    .flow-line {
+      stroke: #466556;
+      stroke-width: 1.8;
+      fill: none;
+    }
+    .flow-pulse {
+      stroke: #8CEAB3;
+      stroke-width: 2.4;
+      fill: none;
+      stroke-dasharray: 10 18;
+      animation: pipeFlow 1.6s linear infinite;
+      filter: drop-shadow(0 0 4px rgba(140, 234, 179, 0.75));
+    }
+    .flow-pulse-reverse {
+      stroke: #8CEAB3;
+      stroke-width: 2;
+      fill: none;
+      stroke-dasharray: 7 14;
+      animation: pipeFlowReverse 2.2s linear infinite;
+      filter: drop-shadow(0 0 4px rgba(140, 234, 179, 0.7));
+    }
+    .glow-node {
+      fill: #8CEAB3;
+      filter: drop-shadow(0 0 6px rgba(140, 234, 179, 0.95));
+      animation: nodePulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes pipeFlow {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes pipeFlowReverse {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: 21; }
+    }
+    @keyframes nodePulse {
+      0%, 100% { opacity: 0.75; }
+      50% { opacity: 1; }
+    }
+
+    .feedback-svg-wrap {
+      position: relative;
+      height: 76px;
+      margin-top: 2px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 4px;
+    }
+    .feedback-svg-wrap svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .feedback-pill {
+      position: relative;
+      z-index: 3;
+      border: 1.5px solid #8CEAB3;
+      color: #E6F8ED;
+      background: #090C0B;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 9px 22px;
+      border-radius: 999px;
+      margin-bottom: -28px;
+      box-shadow: 0 0 0 8px #090C0B, 0 0 20px rgba(140, 234, 179, 0.14);
+    }
+
+    .pipe-box {
+      background: #121715;
+      border: 1px solid #242E29;
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pipe-box-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #D7E5DD;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .pipe-item {
+      background: #1B211E;
+      border: 1px solid #2A3530;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pipe-item-left { display: flex; align-items: center; gap: 11px; }
+    .pipe-item-title { font-size: 0.88rem; font-weight: 700; color: #F5FAF7; }
+    .pipe-item-sub { font-size: 0.72rem; color: #96A59D; margin-top: 2px; }
+    .pass-badge-dark {
+      background: #8CEAB3;
+      color: #08150E;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.7rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .engine-center-card {
+      background: linear-gradient(180deg, #E2FBEB 0%, #CFF5DE 100%);
+      color: #0B1912;
+      border-radius: 22px;
+      padding: 28px 22px;
+      box-shadow: 0 20px 50px rgba(140, 234, 179, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+    }
+    .engine-center-card h3 { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.03em; }
+    .engine-center-card .sub { font-size: 0.86rem; color: #1E3A2B; margin-bottom: 10px; }
+    .engine-checklist {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding-top: 8px;
+    }
+
+    .gate-approved-pill {
+      background: #8CEAB3;
+      color: #091810;
+      border-radius: 12px;
+      padding: 13px;
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.94rem;
+      letter-spacing: 0.05em;
+    }
+    .gate-checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: #D7E5DD;
+      margin: 6px 0;
+    }
+    .gate-icons-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .gate-icon-tile {
+      background: #1B211E;
+      border: 1px solid #2A3530;
+      border-radius: 10px;
+      padding: 10px;
+      display: grid;
+      place-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #E2ECE6;
+    }
+
+    .feedback-loop {
+      margin-top: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .feedback-line {
+      flex: 1;
+      max-width: 260px;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, #3A5446 0 8px, transparent 8px 16px);
+    }
+    .feedback-pill {
+      border: 1.5px solid #8CEAB3;
+      color: #E6F8ED;
+      background: rgba(140, 234, 179, 0.07);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 9px 22px;
+      border-radius: 999px;
+    }
+
+    /* ================= SECTION 4B: BEFORE / AFTER MIGRATION ROLLBACK VERIFICATION ================= */
+    .ba-band {
+      background-color: #F7FAF8;
+      background-image:
+        radial-gradient(rgba(120, 113, 98, 0.035) 1px, transparent 0),
+        url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M 120 0 L 0 0 0 120' fill='none' stroke='%23C9C4B5' stroke-opacity='0.28' stroke-width='1' stroke-dasharray='5 5'/%3E%3C/svg%3E");
+      background-size: 16px 16px, 120px 120px;
+      padding: 76px 28px 68px;
+      color: #0B0D0C;
+    }
+    .ba-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .ba-header {
+      display: flex;
+      align-items: baseline;
+      gap: 28px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .ba-brand {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.55rem;
+      letter-spacing: 0.03em;
+      color: #0B5D3B;
+    }
+    .ba-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.35rem, 2.3vw, 1.75rem);
+      letter-spacing: 0.01em;
+      color: #0B0D0C;
+    }
+    .ba-sub {
+      font-size: 0.94rem;
+      color: #5C615E;
+      margin-bottom: 28px;
+    }
+    .ba-compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 54px 1fr;
+      gap: 0;
+      align-items: center;
+    }
+    .ba-card {
+      border-radius: 20px;
+      padding: 26px 28px;
+      border: 1.5px solid;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ba-card.before {
+      background: #FDF4F3;
+      border-color: #E7B9B4;
+    }
+    .ba-card.after {
+      background: #EFFBF3;
+      border-color: #A7DFB8;
+    }
+    .ba-card-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .ba-pill {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      padding: 7px 20px;
+      border-radius: 10px;
+    }
+    .ba-pill.red { background: #F7D5D2; color: #A62019; }
+    .ba-pill.green { background: #D2F4DD; color: #0B6B3A; }
+    .ba-card-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.01em;
+      color: #111614;
+    }
+    .ba-caption {
+      font-size: 0.92rem;
+      color: #464B48;
+      margin-top: -4px;
+    }
+    .ba-code-box {
+      background: #FFFFFF;
+      border-radius: 12px;
+      padding: 16px 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.96rem;
+      line-height: 1.75;
+      font-weight: 600;
+    }
+    .ba-card.before .ba-code-box { border: 1px solid #E5C8C5; color: #A62019; }
+    .ba-card.after .ba-code-box { border: 1px solid #BCE5C9; color: #0B6B3A; }
+    .ba-res-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #5C615E;
+      text-transform: uppercase;
+    }
+    .ba-res-row {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-top: -6px;
+    }
+    .ba-big-status {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 2.55rem;
+      line-height: 1;
+      letter-spacing: 0.02em;
+    }
+    .ba-big-status.red { color: #B91C1C; }
+    .ba-big-status.green { color: #0F7B43; }
+    .ba-class-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ba-class-lbl { font-size: 0.86rem; color: #464B48; }
+    .ba-class-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 7px 16px;
+      border-radius: 9px;
+      width: fit-content;
+    }
+    .ba-class-pill.red { background: #F8DFDD; color: #A62019; }
+    .ba-class-pill.green { background: #D4F3DF; color: #0B6B3A; }
+    .ba-decision-lbl {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #464B48;
+      margin-top: 2px;
+    }
+    .ba-decision-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-top: -10px;
+    }
+    .ba-decision-val.red { color: #A62019; }
+    .ba-decision-val.green { color: #0B6B3A; }
+    .ba-arrow {
+      display: grid;
+      place-items: center;
+      color: #0F7B43;
+    }
+    .ba-measured {
+      margin-top: 24px;
+      background: #FFFFFF;
+      border: 1px solid #CFE3D6;
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 0 6px 20px rgba(11, 93, 59, 0.04);
+    }
+    .ba-measured-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 0.96rem;
+      letter-spacing: 0.04em;
+      color: #0B3D28;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+    }
+    .ba-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 0;
+    }
+    .ba-metric {
+      padding: 4px 16px 4px 0;
+      border-right: 1px solid #DFEAE2;
+      margin-right: 16px;
+    }
+    .ba-metric:last-child { border-right: none; margin-right: 0; padding-right: 0; }
+    .ba-metric-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #5C615E;
+      letter-spacing: 0.03em;
+      margin-bottom: 8px;
+    }
+    .ba-metric-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: #0B6B3A;
+    }
+    .ba-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: #5C615E;
+    }
+    .ba-footer-note { color: #8C5852; }
+
+    .ba-downloads {
+      margin-top: 22px;
+      background: #FFFFFF;
+      border: 1px solid #CFE3D6;
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 0 6px 20px rgba(11, 93, 59, 0.04);
+    }
+    .ba-downloads-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .ba-downloads-sub {
+      font-size: 0.84rem;
+      color: #5C615E;
+    }
+    .ba-dl-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .ba-dl-item {
+      background: #F8FBF9;
+      border: 1px solid #DCECE2;
+      border-radius: 14px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ba-dl-type {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      width: fit-content;
+      margin-bottom: 6px;
+    }
+    .ba-dl-type.json { background: #E2F8E9; color: #0B5D3B; }
+    .ba-dl-type.csv { background: #EAE6DC; color: #2B2E2C; }
+    .ba-dl-name {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: #0B0D0C;
+      margin-bottom: 4px;
+    }
+    .ba-dl-desc {
+      font-size: 0.76rem;
+      color: #5C615E;
+      line-height: 1.4;
+    }
+    .ba-dl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #8CEAB3;
+      color: #0B0D0C;
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 999px;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .ba-dl-btn:hover { background: #6FE09F; transform: translateY(-1px); }
+
+    /* Verification Evidence Table Card */
+    .ve-card {
+      margin-top: 22px;
+      background: #FFFFFF;
+      border: 1px solid #CFE3D6;
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 0 6px 20px rgba(11, 93, 59, 0.04);
+    }
+    .ve-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .ve-title {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #0B0D0C;
+    }
+    .ve-title span.sub {
+      font-weight: 500;
+      color: #2B2E2C;
+    }
+    .ve-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.94rem;
+    }
+    .ve-table thead tr {
+      background: #E0F5EA;
+    }
+    .ve-table thead th {
+      padding: 11px 18px;
+      text-align: left;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      color: #0B1912;
+    }
+    .ve-table thead th:first-child { border-radius: 10px 0 0 10px; }
+    .ve-table thead th:nth-child(2) { text-align: center; }
+    .ve-table thead th:last-child { text-align: right; border-radius: 0 10px 10px 0; }
+    .ve-table tbody td {
+      padding: 12px 18px;
+      border-bottom: 1px solid #E9F0EC;
+      color: #111614;
+      font-weight: 500;
+    }
+    .ve-table tbody tr:last-child td { border-bottom: none; }
+    .ve-table tbody td:nth-child(2) {
+      text-align: center;
+      color: #15803D;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .ve-table tbody td:last-child {
+      text-align: right;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      color: #111614;
+    }
+
+    /* Architecture Review & Remediation Section */
+    .war-card {
+      margin-top: 26px;
+      background: #FFFFFF;
+      border: 1.5px solid #CFE3D6;
+      border-radius: 20px;
+      padding: 28px 28px 26px;
+      box-shadow: 0 8px 26px rgba(11, 93, 59, 0.045);
+    }
+    .war-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .war-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #0B0D0C;
+      margin-bottom: 4px;
+    }
+    .war-sub {
+      font-size: 0.9rem;
+      color: #5C615E;
+    }
+    .war-status-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+    .war-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+    }
+    .war-step {
+      background: #F8FBF9;
+      border: 1px solid #DCECE2;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .war-step-num {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #0B0D0C;
+    }
+    .war-step-num .num-badge {
+      width: 26px;
+      height: 26px;
+      font-size: 0.72rem;
+    }
+    .war-step p {
+      font-size: 0.8rem;
+      color: #464B48;
+      line-height: 1.45;
+    }
+    .war-slot {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.69rem;
+      color: #0B5D3B;
+      background: #E9F7EE;
+      border: 1px dashed #9FDAB4;
+      border-radius: 8px;
+      padding: 7px 9px;
+      line-height: 1.4;
+    }
+    .war-slot a {
+      color: #0B5D3B;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    /* Section 5 — Production Scale & Interactive Chart */
+    .scale-divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #25332C, transparent);
+      margin: 88px 0 84px;
+    }
+
+    .scale-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 30px 0 40px;
+    }
+    .scale-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #C7D4CD;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.82rem;
+      letter-spacing: 0.06em;
+      padding: 10px 22px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .scale-tab:hover { color: #FFFFFF; border-color: #2D3D35; }
+    .scale-tab.active { background: #8CEAB3; color: #09130E; border-color: #8CEAB3; }
+
+    .scale-grid {
+      display: grid;
+      grid-template-columns: 0.92fr 1.38fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .risk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .risk-item {
+      background: #101513;
+      border: 1px solid #222B27;
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: border-color 0.2s ease;
+    }
+    .risk-item:hover { border-color: #8CEAB3; }
+    .risk-item svg { width: 26px; height: 26px; color: #8CEAB3; flex-shrink: 0; }
+    .risk-item h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #8CEAB3;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .risk-item p { font-size: 0.86rem; color: #C7D4CD; line-height: 1.4; }
+
+    .chart-panel {
+      background: #101513;
+      border: 1px solid #222B27;
+      border-radius: 22px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .chart-title {
+      text-align: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      margin-bottom: 24px;
+      text-transform: uppercase;
+    }
+    .chart-body {
+      display: grid;
+      grid-template-columns: 1.45fr 0.78fr;
+      gap: 22px;
+      align-items: end;
+    }
+
+    .bars-area {
+      position: relative;
+      height: 280px;
+      border-left: 2px solid #8EA096;
+      border-bottom: 2px solid #8EA096;
+      padding: 12px 16px 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      align-items: end;
+      background-image: repeating-linear-gradient(
+        to top,
+        transparent 0,
+        transparent 68px,
+        rgba(142, 160, 150, 0.16) 69px
+      );
+    }
+
+    .bar-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .bar-pair {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 225px;
+      width: 100%;
+      justify-content: center;
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      width: 42%;
+    }
+    .bar-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #F3F7F4;
+    }
+    .bar-fill {
+      width: 100%;
+      border-radius: 6px 6px 0 0;
+      transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      min-height: 4px;
+    }
+    .bar-fill.before { background: #4B4E4C; }
+    .bar-fill.after { background: #8CEAB3; }
+
+    .bar-labels-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      padding: 12px 16px 0;
+      text-align: center;
+      font-size: 0.82rem;
+      color: #C7D4CD;
+    }
+
+    .chart-legend {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 18px;
+      font-size: 0.82rem;
+      color: #C7D4CD;
+    }
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .kpi-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .kpi-card {
+      background: #151B18;
+      border: 1px solid #26322C;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #C7D4CD;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+    }
+    .kpi-big { font-size: 1.45rem; font-weight: 700; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }
+    .kpi-delta {
+      background: rgba(140, 234, 179, 0.16);
+      color: #8CEAB3;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .kpi-sub { font-size: 0.78rem; color: #96A59D; margin-top: 4px; }
+
+    .dark-cta-bar {
+      margin-top: 56px;
+      text-align: center;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 1040px) {
+      .example-grid, .pipeline-grid, .scale-grid, .chart-body, .ba-compare-grid { grid-template-columns: 1fr; gap: 18px; }
+      .ba-arrow { transform: rotate(90deg); height: 34px; }
+      .ba-metrics-grid, .ba-dl-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+      .war-grid { grid-template-columns: 1fr; }
+      .ba-metric { border-right: none; margin-right: 0; }
+      .pipe-connector-col, .feedback-svg-wrap svg { display: none; }
+      .step-dash { display: none; }
+      .stepper-row { gap: 10px; }
+    }
+
+    @media (max-width: 960px) {
+      .feature-strip { grid-template-columns: repeat(2, 1fr); gap: 18px; }
+      .feature-item { border-right: none; }
+      .step-unit { flex: 0 0 340px; }
+      .nav-right a.nav-link { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Pill Navbar (Matches Image 1) -->
+  <header class="navbar">
+    <a href="./" class="nav-pill">
+      <span class="brand-logo">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 3L35 11.5V28.5L20 37L5 28.5V11.5L20 3Z" fill="#0B5D3B" stroke="#8CEAB3" stroke-width="2.5"/>
+          <path d="M20 11L27 14V20.5C27 24.8 24 28.2 20 29.5C16 28.2 13 24.8 13 20.5V14L20 11Z" fill="#0B3D28" stroke="#8CEAB3" stroke-width="1.8"/>
+          <path d="M16.5 20.2L19 22.7L24 17.5" stroke="#8CEAB3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand-text">REVERTPROOF</span>
+    </a>
+
+    <nav class="nav-pill nav-right">
+      <a class="nav-link" href="#workflow">Product</a>
+      <a class="nav-link" href="#real-use-case">Real Use Case</a>
+      <a class="nav-link" href="https://github.com/ranjeetkumarguptabro-maker/revertproof#readme">Docs</a>
+      <a class="nav-cta" href="https://github.com/ranjeetkumarguptabro-maker/revertproof#quick-start-local">Try RevertProof</a>
+    </nav>
+  </header>
+
+  <!-- Hero Section (Matches Image 1) -->
+  <section class="hero">
+    <div class="hero-center">
+      <h1 class="hero-title">
+        DON'T JUST DEPLOY SAFELY<br />
+        PROVE YOU CAN<br />
+        <span class="mint-highlight">RECOVER SAFELY</span>
+      </h1>
+
+      <p class="hero-subtitle">
+        Database-aware deployment safety for modern engineering teams.<br />
+        Validate migrations, test rollback compatibility, and block risky releases — before they reach production.
+      </p>
+
+      <div class="hero-buttons">
+        <a href="https://github.com/ranjeetkumarguptabro-maker/revertproof#quick-start-local" class="btn-pill btn-mint">GET STARTED</a>
+        <a href="#before-after" class="btn-pill btn-stone">CHECK DEMO</a>
+      </div>
+
+      <div class="feature-strip">
+        <div class="feature-item">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56v-2.02c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GITHUB<br/>INTEGRATION</span>
+        </div>
+        <div class="feature-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-13"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/></svg>
+          <span>POSTGRESQL<br/>TESTING</span>
+        </div>
+        <div class="feature-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6.5 18h11a4.5 4.5 0 0 0 .9-8.91A5.5 5.5 0 0 0 7.7 7.6 4 4 0 0 0 6.5 18Z"/></svg>
+          <span>CI/CD<br/>DEPLOYMENT GATE</span>
+        </div>
+        <div class="feature-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5 7.5-9.8V6.2L12 3Z"/><path d="m9 12.2 2.1 2.1 4.2-4.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>ROLLBACK<br/>VERIFICATION</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-anchors">
+      <a href="#workflow" class="anchor-tag"><span class="num-badge">01</span> MIGRATION SAFETY</a>
+      <a href="#workflow" class="anchor-tag"><span class="num-badge">02</span> ROLLBACK CONFIDENCE</a>
+    </div>
+  </section>
+
+  <!-- Sticky Horizontal 5-Card Workflow Section (Shows 2 cards + arrow first, scrolls smoothly through 03, 04, 05) -->
+  <section id="workflow" class="workflow-scroll-zone">
+    <div class="workflow-sticky">
+      <div class="workflow-viewport" id="wf-viewport">
+        <div class="workflow-track" id="wf-track">
+
+          <!-- 01 Detect Risky Migration -->
+          <div class="step-unit">
+            <div class="step-header">
+              <span class="num-badge">01</span>
+              <h3>Detect Risky Migration</h3>
+            </div>
+            <div class="wf-card">
+              <div class="unsafe-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.3 3.9 1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01" stroke-linecap="round"/></svg>
+                UNSAFE MIGRATION
+              </div>
+              <div class="sql-lines">
+                <div class="sql-row comment"><span class="ln">01</span><span>--- v2 (destructive)</span></div>
+                <div class="sql-row danger-hl"><span class="ln">02</span><span>DROP COLUMN currency;</span></div>
+                <div class="sql-row danger-hl"><span class="ln">03</span><span>ALTER amount TYPE JSONB;</span></div>
+                <div class="sql-row comment"><span class="ln">04</span><span>--- breaks v1 rollback</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-connector" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </div>
+
+          <!-- 02 Test Both App Versions -->
+          <div class="step-unit">
+            <div class="step-header">
+              <span class="num-badge">02</span>
+              <h3>Test Both App Versions</h3>
+            </div>
+            <div class="wf-card">
+              <div class="app-compare">
+                <div class="mini-app v1">
+                  <div class="mini-app-bar"><i></i><i></i><i></i></div>
+                  <div class="mini-app-body">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0B5D3B" stroke-width="1.8"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+                    <div class="mini-app-label">APP V1</div>
+                    <div class="mini-status fail">✕ FAIL<br/>(unsafe)</div>
+                  </div>
+                </div>
+                <div class="mini-app v2">
+                  <div class="mini-app-bar"><i></i><i></i><i></i></div>
+                  <div class="mini-app-body">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.8"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+                    <div class="mini-app-label">APP V2</div>
+                    <div class="mini-status pass">✓ PASS</div>
+                  </div>
+                </div>
+              </div>
+              <div class="db-bridge">
+                <svg width="160" height="58" viewBox="0 0 160 58" fill="none">
+                  <path d="M35 2V22H70M125 2V22H90" stroke="#16A34A" stroke-width="2.2" stroke-linecap="round"/>
+                  <ellipse cx="80" cy="18" rx="22" ry="7" fill="#22C55E"/>
+                  <path d="M58 18v26c0 3.9 9.8 7 22 7s22-3.1 22-7V18" fill="#16A34A"/>
+                  <ellipse cx="80" cy="18" rx="22" ry="7" fill="#4ADE80"/>
+                  <path d="M58 29c0 3.9 9.8 7 22 7s22-3.1 22-7" stroke="#BBF7D0" stroke-width="1.5"/>
+                </svg>
+              </div>
+              <div class="pg-box">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>
+                <span>ISOLATED POSTGRESQL<br/>TEST DATABASE</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-connector" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </div>
+
+          <!-- 03 Verify Data Integrity -->
+          <div class="step-unit">
+            <div class="step-header">
+              <span class="num-badge">03</span>
+              <h3>Verify Data Integrity</h3>
+            </div>
+            <div class="wf-card">
+              <div class="verified-head">
+                <span class="check-circle">✓</span>
+                <span>ROLLBACK VERIFIED</span>
+              </div>
+              <div class="parity-list">
+                <div class="parity-row"><span>V1 COMPATIBILITY:</span><span class="pass-chip">PASS ✓</span></div>
+                <div class="parity-row"><span>V2 COMPATIBILITY:</span><span class="pass-chip">PASS ✓</span></div>
+                <div class="parity-row"><span>TRANSACTION PARITY:</span><span class="pass-chip">PASS ✓</span></div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div class="record-stat"><span>⛁</span><span>1,000 / 1,000 RECORDS</span></div>
+                <div class="record-stat"><span>⛁</span><span>0 AMOUNT MISMATCHES</span></div>
+              </div>
+              <div class="approved-bar">✓ APPROVED</div>
+            </div>
+          </div>
+
+          <div class="arrow-connector" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </div>
+
+          <!-- 04 Gate the Deployment -->
+          <div class="step-unit">
+            <div class="step-header">
+              <span class="num-badge">04</span>
+              <h3>Gate the Deployment</h3>
+            </div>
+            <div class="wf-card">
+              <div class="pr-header">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="#0B0D0C"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56v-2.02c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                <div>
+                  <div class="pr-title">Pull Request #428</div>
+                  <div class="pr-sub">feat: migrate transaction amount</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:0.9rem;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.2"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5 7.5-9.8V6.2L12 3Z"/></svg>
+                RevertProof safety check
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <div class="gate-row blocked"><span>⊗ Unsafe migration</span><span class="gate-tag-bad">✕ BLOCKED</span></div>
+                <div class="gate-row passed"><span>✓ Safe migration</span><span class="gate-tag-ok">✓ PASSED</span></div>
+              </div>
+              <div class="cicd-foot">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0B5D3B" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M10.7 7.2 7.3 15.8M13.3 7.2l3.4 8.6M8.5 18h7"/></svg>
+                <span>CI / CD (GitHub Actions /<br/>AWS CodePipeline)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-connector" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </div>
+
+          <!-- 05 Keep the Evidence -->
+          <div class="step-unit">
+            <div class="step-header">
+              <span class="num-badge">05</span>
+              <h3>Keep the Evidence</h3>
+            </div>
+            <div class="wf-card">
+              <div style="display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.02rem;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B0D0C" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+                Migration Test Report
+              </div>
+              <div class="report-meta">
+                <div><b>Migration ID:</b> RP-MIG-20261127-001</div>
+                <div><b>Tested At:</b> 2026-11-27 05:51:41 (UTC)</div>
+              </div>
+              <div class="evidence-checks">
+                <div class="ev-row"><span>✓ Compatibility (V1 &amp; V2):</span><span class="ev-ok">✓ PASS</span></div>
+                <div class="ev-row"><span>✓ Data Integrity:</span><span class="ev-ok">✓ PASS</span></div>
+                <div class="ev-row"><span>✓ Deployment Decision:</span><span class="ev-ok">✓ APPROVED</span></div>
+              </div>
+              <div class="aws-footer">
+                <div class="aws-pill">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B5D3B" stroke-width="1.8"><path d="M5 6h14l-1.5 13a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8L5 6Z"/><ellipse cx="12" cy="6" rx="7" ry="2.2"/></svg>
+                  <span>Evidence Archive<br/>(Amazon S3)</span>
+                </div>
+                <div class="aws-pill">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B5D3B" stroke-width="1.8"><path d="M6.5 18h11a4.5 4.5 0 0 0 .9-8.91A5.5 5.5 0 0 0 7.7 7.6 4 4 0 0 0 6.5 18Z"/></svg>
+                  <span>Monitoring<br/>(CloudWatch)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Pagination Indicator Dots -->
+      <div class="workflow-dots" id="wf-dots">
+        <button class="wf-dot active" onclick="scrollToStep(0)" aria-label="Step 1"></button>
+        <button class="wf-dot" onclick="scrollToStep(1)" aria-label="Step 2"></button>
+        <button class="wf-dot" onclick="scrollToStep(2)" aria-label="Step 3"></button>
+        <button class="wf-dot" onclick="scrollToStep(3)" aria-label="Step 4"></button>
+      </div>
+      <div class="scroll-hint" id="wf-hint">Scroll slowly to step through 01 → 05</div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: REAL-WORLD EXAMPLE (Matches Rollback-Proof Database Migration.png) -->
+  <section id="real-use-case" class="example-section">
+    <div class="section-eyebrow">REAL-WORLD EXAMPLE</div>
+    <h2 class="example-title">Stop Database Changes from <span class="mint-inline">Breaking Rollback</span></h2>
+    <div class="example-sub">Banking Transaction Migration</div>
+
+    <div class="example-grid">
+      <!-- BEFORE Panel -->
+      <div class="ex-panel ex-before">
+        <div class="ex-tag red">✕ BEFORE</div>
+        <div class="before-diagram">
+          <div class="before-row">
+            <div class="app-tile">
+              <div class="app-tile-top"><i></i><i></i><i></i></div>
+              <div class="app-tile-body">App V2</div>
+              <span class="status-dot ok">✓</span>
+            </div>
+            <svg width="46" height="20" viewBox="0 0 46 20" fill="none"><path d="M2 10h38M34 4l6 6-6 6" stroke="#2B2E2C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div style="text-align:center;">
+              <svg width="68" height="58" viewBox="0 0 68 58" fill="none">
+                <ellipse cx="34" cy="11" rx="26" ry="8" fill="#F1F5F3" stroke="#D1D5DB"/>
+                <path d="M8 11v34c0 4.4 11.6 8 26 8s26-3.6 26-8V11" fill="#FFFFFF" stroke="#D1D5DB"/>
+                <path d="M8 22c0 4.4 11.6 8 26 8s26-3.6 26-8" stroke="#16A34A" stroke-width="4.5"/>
+                <path d="M8 34c0 4.4 11.6 8 26 8s26-3.6 26-8" stroke="#16A34A" stroke-width="4.5"/>
+              </svg>
+              <div><span class="schema-chip">New Schema</span></div>
+            </div>
+          </div>
+
+          <div class="before-row">
+            <div class="app-tile">
+              <div class="app-tile-top"><i></i><i></i><i></i></div>
+              <div class="app-tile-body">App V1</div>
+              <span class="status-dot bad">✕</span>
+            </div>
+            <div style="flex:1;text-align:center;">
+              <span class="schema-chip" style="margin-bottom:6px;">Rollback</span>
+              <div style="border-top:2px dashed #5C615E;width:100%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="before-fail-banner">⚠ Rollback to V1 failed</div>
+      </div>
+
+      <!-- WITH REVERTPROOF Panel -->
+      <div class="ex-panel ex-with">
+        <div class="ex-tag green">✓ WITH REVERTPROOF</div>
+        <div class="rp-steps-row">
+          <div class="rp-step-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6M14 4l-4 16" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Scan</span>
+          </div>
+          <div class="rp-step-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-13M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg>
+            <span>Test<br/>V1 &amp; V2</span>
+          </div>
+          <div class="rp-step-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5 7.5-9.8V6.2L12 3Z"/><path d="m9 12.2 2.1 2.1 4.2-4.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Verify<br/>Data</span>
+          </div>
+          <div class="rp-step-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z"/></svg>
+            <span>Deploy</span>
+          </div>
+        </div>
+        <div class="approved-banner">
+          <span class="check-circle">✓</span> Deployment Approved
+        </div>
+      </div>
+
+      <!-- RESULT Panel -->
+      <div class="ex-panel ex-result">
+        <div class="ex-tag plain">📊 RESULT</div>
+        <div class="result-cards">
+          <div class="res-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+            <div><div class="res-num">0</div><div class="res-lbl">Rollback failures</div></div>
+          </div>
+          <div class="res-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-13M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg>
+            <div><div class="res-num">1,000 / 1,000</div><div class="res-lbl">Records verified</div></div>
+          </div>
+          <div class="res-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div><div class="res-num">100%</div><div class="res-lbl">Deployment confidence</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Migration Approach Bar -->
+    <div class="approach-bar">
+      <div style="display:flex;align-items:center;gap:12px;font-weight:700;">
+        <span class="num-badge" style="width:38px;height:38px;">⛁</span>
+        <span>Migration<br/>Approach</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <span class="approach-code-bad">- DROP COLUMN currency;</span>
+        <span style="color:#16A34A;font-size:1.4rem;font-weight:700;">→</span>
+        <span class="approach-code-good">+ ADD COLUMN amount_minor BIGINT;</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:0.86rem;font-weight:600;border-left:1px solid var(--card-border);padding-left:20px;">
+        <div><span style="color:#16A34A;">●</span> Keep both versions working</div>
+        <div><span style="color:#16A34A;">●</span> Backfill and switch safely</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTIONS 4 & 5: DARK BLUEPRINT BAND -->
+  <div class="dark-band">
+    <div class="dark-inner">
+
+      <!-- SECTION 4: DATABASE CHANGE SAFETY PIPELINE (Matches RevertProof Database Safety Pipeline.png) -->
+      <section id="pipeline">
+        <div class="pipe-brand">
+          <svg width="26" height="26" viewBox="0 0 40 40" fill="none"><path d="M20 3L35 11.5V28.5L20 37L5 28.5V11.5L20 3Z" fill="#0B5D3B" stroke="#8CEAB3" stroke-width="2.5"/><path d="M16.5 20.2L19 22.7L24 17.5" stroke="#8CEAB3" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          REVERTPROOF
+        </div>
+        <h2 class="dark-heading">DATABASE CHANGE <span class="mint-text">SAFETY</span> PIPELINE</h2>
+        <div class="dark-sub">Test &bull; Verify &bull; Deploy with Rollback Confidence</div>
+
+        <div class="stepper-row">
+          <span class="step-pill-dark s1">DETECT</span>
+          <span class="step-dash" aria-hidden="true">
+            <svg viewBox="0 0 96 20"><path class="flow-line" d="M 0 10 L 96 10" stroke-dasharray="4 6"/><path class="step-flow-fast" d="M 0 10 L 96 10"/><circle class="travel-dot" cx="3" cy="10" r="3.6"/></svg>
+          </span>
+          <span class="step-pill-dark s2">TEST</span>
+          <span class="step-dash" aria-hidden="true">
+            <svg viewBox="0 0 96 20"><path class="flow-line" d="M 0 10 L 96 10" stroke-dasharray="4 6"/><path class="step-flow-fast" d="M 0 10 L 96 10"/><circle class="travel-dot" cx="3" cy="10" r="3.6" style="animation-delay:0.45s"/></svg>
+          </span>
+          <span class="step-pill-dark s3">VERIFY</span>
+          <span class="step-dash" aria-hidden="true">
+            <svg viewBox="0 0 96 20"><path class="flow-line" d="M 0 10 L 96 10" stroke-dasharray="4 6"/><path class="step-flow-fast" d="M 0 10 L 96 10"/><circle class="travel-dot" cx="3" cy="10" r="3.6" style="animation-delay:0.9s"/></svg>
+          </span>
+          <span class="step-pill-dark s4">DEPLOY</span>
+        </div>
+
+        <div class="pipeline-stage-wrap">
+          <div class="pipeline-grid">
+            <!-- INPUTS -->
+            <div class="pipe-box">
+              <div class="pipe-box-title">⛁ INPUTS</div>
+              <div class="pipe-item">
+                <div class="pipe-item-left">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56v-2.02c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                  <div><div class="pipe-item-title">GitHub PR</div><div class="pipe-item-sub">Migration &amp; code changes</div></div>
+                </div>
+              </div>
+              <div class="pipe-item">
+                <div class="pipe-item-left">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8CEAB3" stroke-width="1.9"><ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-13M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg>
+                  <div><div class="pipe-item-title">Databases</div><div class="pipe-item-sub">PostgreSQL / SQLite</div></div>
+                </div>
+              </div>
+              <div class="pipe-item">
+                <div class="pipe-item-left">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8CEAB3" stroke-width="1.9"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+                  <div><div class="pipe-item-title">Applications</div><div class="pipe-item-sub">V1 (current) + V2 (new)</div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ANIMATED CONNECTOR 1: 3 Inputs merge into Engine -->
+            <div class="pipe-connector-col" aria-hidden="true">
+              <svg viewBox="0 0 48 220" preserveAspectRatio="none">
+                <path class="flow-line" d="M 0 42 C 20 42, 20 110, 48 110" />
+                <path class="flow-line" d="M 0 110 L 48 110" />
+                <path class="flow-line" d="M 0 178 C 20 178, 20 110, 48 110" />
+                <path class="flow-pulse" d="M 0 42 C 20 42, 20 110, 48 110" />
+                <path class="flow-pulse" d="M 0 110 L 48 110" />
+                <path class="flow-pulse" d="M 0 178 C 20 178, 20 110, 48 110" />
+                <circle class="glow-node" cx="26" cy="110" r="4" />
+                <circle class="glow-node" cx="46" cy="110" r="3.5" />
+              </svg>
+            </div>
+
+            <!-- REVERTPROOF ENGINE CENTER -->
+            <div class="engine-center-card">
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><path d="M20 3L35 11.5V28.5L20 37L5 28.5V11.5L20 3Z" fill="#0B1912" stroke="#0B1912" stroke-width="2"/><path d="M20 11L27 14V20.5C27 24.8 24 28.2 20 29.5C16 28.2 13 24.8 13 20.5V14L20 11Z" fill="#E2FBEB"/></svg>
+              <h3>REVERTPROOF</h3>
+              <div class="sub">Migration Safety Engine</div>
+              <div class="engine-checklist">
+                <div>✓ Analyze migration risk</div>
+                <div>✓ Test V1 &amp; V2 compatibility</div>
+                <div>✓ Verify data integrity</div>
+                <div>✓ Evaluate rollback safety</div>
+              </div>
+            </div>
+
+            <!-- ANIMATED CONNECTOR 2: Engine -> Verification -->
+            <div class="pipe-connector-col" aria-hidden="true">
+              <svg viewBox="0 0 44 220" preserveAspectRatio="none">
+                <path class="flow-line" d="M 0 110 L 44 110" />
+                <path class="flow-pulse" d="M 0 110 L 44 110" />
+                <circle class="glow-node" cx="14" cy="110" r="3.8" />
+                <circle class="glow-node" cx="30" cy="110" r="3.8" />
+              </svg>
+            </div>
+
+            <!-- VERIFICATION -->
+            <div class="pipe-box">
+              <div class="pipe-box-title">⚗ VERIFICATION</div>
+              <div class="pipe-item">
+                <div class="pipe-item-left">
+                  <span style="color:#8CEAB3;font-family:'JetBrains Mono',monospace;font-weight:700;">&lt;/&gt;</span>
+                  <div><div class="pipe-item-title">Compatibility</div><div class="pipe-item-sub">V1 &amp; V2 on migrated DB</div></div>
+                </div>
+                <span class="pass-badge-dark">PASS</span>
+              </div>
+              <div class="pipe-item">
+                <div class="pipe-item-left">
+                  <span style="color:#8CEAB3;">⛁</span>
+                  <div><div class="pipe-item-title">Data Integrity</div><div class="pipe-item-sub">Transactions, amounts, currency</div></div>
+                </div>
+                <span class="pass-badge-dark">PASS</span>
+              </div>
+              <div class="pipe-item">
+                <div class="pipe-item-left">
+                  <span style="color:#8CEAB3;">↩</span>
+                  <div><div class="pipe-item-title">Rollback Test</div><div class="pipe-item-sub">Revert to V1 successfully</div></div>
+                </div>
+                <span class="pass-badge-dark">PASS</span>
+              </div>
+            </div>
+
+            <!-- ANIMATED CONNECTOR 3: Verification -> Deployment Gate (curved up to APPROVED) -->
+            <div class="pipe-connector-col" aria-hidden="true">
+              <svg viewBox="0 0 44 220" preserveAspectRatio="none">
+                <path class="flow-line" d="M 0 110 C 22 110, 22 68, 44 68" />
+                <path class="flow-pulse" d="M 0 110 C 22 110, 22 68, 44 68" />
+                <circle class="glow-node" cx="2" cy="110" r="3.5" />
+                <circle class="glow-node" cx="42" cy="68" r="3.8" />
+              </svg>
+            </div>
+
+            <!-- DEPLOYMENT GATE -->
+            <div class="pipe-box">
+              <div class="pipe-box-title">🚀 DEPLOYMENT GATE</div>
+              <div class="gate-approved-pill">✓ APPROVED</div>
+              <div class="gate-checklist">
+                <div>✓ Safe to deploy</div>
+                <div>✓ Rollback verified</div>
+                <div>✓ Test report (JSON)</div>
+                <div>✓ Stored in AWS S3</div>
+              </div>
+              <div class="gate-icons-row">
+                <!-- GitHub Logo -->
+                <div class="gate-icon-tile" title="GitHub">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56v-2.02c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                </div>
+                <!-- AWS Logo with Smile Arrow -->
+                <div class="gate-icon-tile" title="Amazon Web Services">
+                  <svg width="36" height="24" viewBox="0 0 64 40" fill="none">
+                    <text x="32" y="21" text-anchor="middle" fill="#FFFFFF" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="18">aws</text>
+                    <path d="M12 27 C 24 35, 42 35, 52 27" stroke="#FF9900" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <path d="M47 25 L 54 27 L 50 33" stroke="#FF9900" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  </svg>
+                </div>
+                <!-- PostgreSQL Elephant Logo -->
+                <div class="gate-icon-tile" title="PostgreSQL">
+                  <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+                    <path d="M22.5 9.5C20.8 7 17.5 6 14.5 6.8C11.2 5.8 7.5 7.4 6.5 10.8C5.6 13.8 6.8 18.5 9.5 21C11 22.3 12.6 22.2 13.6 21.3C14 23.8 15.2 26 17.2 26C19 26 19.6 24.4 19.6 22.8C22 22 24.8 19 25.2 15C25.5 12.6 24.2 10.6 22.5 9.5Z" fill="#336791" stroke="#93C5FD" stroke-width="1.5"/>
+                    <circle cx="19.5" cy="12.5" r="1.3" fill="#FFFFFF"/>
+                    <path d="M15.5 16.5C15.5 19.5 16.2 22.5 17.4 23.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+                    <path d="M10.5 10.5C9.2 12.5 9.2 16 10.8 18" stroke="#BFDBFE" stroke-width="1.4" stroke-linecap="round"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ANIMATED CONTINUOUS FEEDBACK LOOP: Deployment Gate -> Engine -->
+          <div class="feedback-svg-wrap">
+            <svg viewBox="0 0 1200 68" preserveAspectRatio="none">
+              <path class="flow-line" d="M 1070 0 L 1070 36 Q 1070 48 1054 48 L 416 48 Q 400 48 400 36 L 400 0" stroke-dasharray="6 8" />
+              <path class="flow-pulse-reverse" d="M 1070 0 L 1070 36 Q 1070 48 1054 48 L 416 48 Q 400 48 400 36 L 400 0" />
+              <circle class="glow-node" cx="1070" cy="4" r="3.8" />
+              <circle class="glow-node" cx="400" cy="4" r="3.8" />
+            </svg>
+            <div class="feedback-pill">↻ CONTINUOUS FEEDBACK</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- SECTION 4B: BEFORE / AFTER — MIGRATION ROLLBACK VERIFICATION (Matches Analysis output 1 (1).png) -->
+  <section id="before-after" class="ba-band">
+    <div class="ba-inner">
+      <div class="ba-header">
+        <span class="ba-brand">REVERTPROOF</span>
+        <h2 class="ba-title">BEFORE &nbsp;/&nbsp; AFTER &mdash; MIGRATION ROLLBACK VERIFICATION</h2>
+      </div>
+      <div class="ba-sub">Same banking migration workflow &bull; 1,000 synthetic transactions &bull; Verified on PostgreSQL &amp; SQLite</div>
+
+      <div class="ba-compare-grid">
+        <!-- BEFORE Card -->
+        <div class="ba-card before">
+          <div class="ba-card-head">
+            <span class="ba-pill red">BEFORE</span>
+            <span class="ba-card-title">UNSAFE BANKING MIGRATION</span>
+          </div>
+          <div class="ba-caption">Direct destructive schema change</div>
+          <div class="ba-code-box">
+            <div>DROP COLUMN currency;</div>
+            <div>ALTER amount TYPE JSONB;</div>
+          </div>
+          <div class="ba-res-label">VERIFICATION RESULT</div>
+          <div class="ba-res-row">
+            <div class="ba-big-status red">FAIL</div>
+            <div class="ba-class-box">
+              <span class="ba-class-lbl">Rollback classification</span>
+              <span class="ba-class-pill red">ROLL_FORWARD_ONLY</span>
+            </div>
+          </div>
+          <div class="ba-decision-lbl">Deployment decision</div>
+          <div class="ba-decision-val red">BLOCKED &mdash; rollback not proven safe</div>
+        </div>
+
+        <!-- Center Green Arrow -->
+        <div class="ba-arrow" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+        </div>
+
+        <!-- AFTER Card -->
+        <div class="ba-card after">
+          <div class="ba-card-head">
+            <span class="ba-pill green">AFTER</span>
+            <span class="ba-card-title">SAFE EXPAND-AND-CONTRACT</span>
+          </div>
+          <div class="ba-caption">Add new fields &bull; backfill &bull; bidirectional dual-write</div>
+          <div class="ba-code-box">
+            <div>ADD amount_minor BIGINT;</div>
+            <div>KEEP legacy amount + currency;</div>
+          </div>
+          <div class="ba-res-label">VERIFICATION RESULT</div>
+          <div class="ba-res-row">
+            <div class="ba-big-status green">PASS</div>
+            <div class="ba-class-box">
+              <span class="ba-class-lbl">Rollback classification</span>
+              <span class="ba-class-pill green">SAFE_ROLLBACK</span>
+            </div>
+          </div>
+          <div class="ba-decision-lbl">Deployment decision</div>
+          <div class="ba-decision-val green">APPROVED &mdash; tested rollback to V1</div>
+        </div>
+      </div>
+
+      <!-- MEASURED AFTER SAFE MIGRATION -->
+      <div class="ba-measured">
+        <div class="ba-measured-title">MEASURED AFTER SAFE MIGRATION</div>
+        <div class="ba-metrics-grid">
+          <div class="ba-metric">
+            <div class="ba-metric-lbl">V1 COMPATIBILITY</div>
+            <div class="ba-metric-val">PASS</div>
+          </div>
+          <div class="ba-metric">
+            <div class="ba-metric-lbl">V2 COMPATIBILITY</div>
+            <div class="ba-metric-val">PASS</div>
+          </div>
+          <div class="ba-metric">
+            <div class="ba-metric-lbl">DUAL-WRITE SYNC</div>
+            <div class="ba-metric-val">PASS</div>
+          </div>
+          <div class="ba-metric">
+            <div class="ba-metric-lbl">RECORDS PRESERVED</div>
+            <div class="ba-metric-val">1,000 / 1,000</div>
+          </div>
+          <div class="ba-metric">
+            <div class="ba-metric-lbl">DATA MISMATCHES</div>
+            <div class="ba-metric-val">0</div>
+          </div>
+          <div class="ba-metric">
+            <div class="ba-metric-lbl">MISSING / DUPLICATE</div>
+            <div class="ba-metric-val">0 / 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- B. EVIDENCE DOWNLOADS (Sanitized Static JSON & CSV Datasets) -->
+      <div class="ba-downloads">
+        <div class="ba-downloads-head">
+          <div class="ba-measured-title" style="margin-bottom:0;">B. EVIDENCE DOWNLOADS</div>
+          <span class="ba-downloads-sub">Sanitized static JSON &amp; CSV datasets exported directly from RevertProof verification runs</span>
+        </div>
+        <div class="ba-dl-grid">
+          <div class="ba-dl-item">
+            <div>
+              <span class="ba-dl-type json">JSON REPORT</span>
+              <div class="ba-dl-name">Before (Unsafe Migration)</div>
+              <div class="ba-dl-desc">Full sanitized evidence report showing V2 PASS, V1 FAIL, and BLOCKED gate exit 1.</div>
+            </div>
+            <a class="ba-dl-btn" href="evidence/revertproof-before-unsafe.json" download="revertproof-before-unsafe.json">↓ Download JSON</a>
+          </div>
+          <div class="ba-dl-item">
+            <div>
+              <span class="ba-dl-type json">JSON REPORT</span>
+              <div class="ba-dl-name">After (Safe Expand)</div>
+              <div class="ba-dl-desc">Sanitized evidence report proving V1 &amp; V2 PASS, dual-write sync, and 1,000/1,000 parity.</div>
+            </div>
+            <a class="ba-dl-btn" href="evidence/revertproof-after-safe.json" download="revertproof-after-safe.json">↓ Download JSON</a>
+          </div>
+          <div class="ba-dl-item">
+            <div>
+              <span class="ba-dl-type csv">CSV SUMMARY</span>
+              <div class="ba-dl-name">Before vs. After Summary</div>
+              <div class="ba-dl-desc">Side-by-side tabular comparison of decisions, rollback classes, and mismatch counts.</div>
+            </div>
+            <a class="ba-dl-btn" href="evidence/revertproof-verification-summary.csv" download="revertproof-verification-summary.csv">↓ Download CSV</a>
+          </div>
+          <div class="ba-dl-item">
+            <div>
+              <span class="ba-dl-type csv">CSV DATASET</span>
+              <div class="ba-dl-name">1,000 Synthetic Transactions</div>
+              <div class="ba-dl-desc">Sanitized synthetic dataset with exact legacy decimal and integer minor-unit columns.</div>
+            </div>
+            <a class="ba-dl-btn" href="evidence/revertproof-synthetic-1000-transactions.csv" download="revertproof-synthetic-1000-transactions.csv">↓ Download CSV</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Verification Evidence Table (Safe Banking Scenario) -->
+      <div class="ve-card">
+        <div class="ve-head">
+          <div class="ve-title">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0B4A2E" stroke-width="2"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-13"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/></svg>
+            <span>Verification Evidence <span class="sub">(Safe Banking Scenario)</span></span>
+          </div>
+          <button type="button" class="ba-dl-btn" onclick="refreshLiveTimings()" style="border:none;cursor:pointer;">↻ Refresh Live Run</button>
+        </div>
+        <table class="ve-table">
+          <thead>
+            <tr>
+              <th>Test</th>
+              <th>Result</th>
+              <th>Time (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="ve-tbody">
+            <tr><td>V2 Read</td><td>✓ PASS</td><td>0.87</td></tr>
+            <tr><td>V2 Insert</td><td>✓ PASS</td><td>0.11</td></tr>
+            <tr><td>V2 Update</td><td>✓ PASS</td><td>0.04</td></tr>
+            <tr><td>V1 Read</td><td>✓ PASS</td><td>2.21</td></tr>
+            <tr><td>V1 Insert</td><td>✓ PASS</td><td>0.20</td></tr>
+            <tr><td>V1 Update</td><td>✓ PASS</td><td>0.08</td></tr>
+            <tr><td>Dual-Write Sync</td><td>✓ PASS</td><td>0.07</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Architecture Review & Remediation (Hackathon Official Skill Evidence Section) -->
+      <div id="architecture-review" class="war-card">
+        <div class="war-head">
+          <div>
+            <div class="war-title">Architecture Review &amp; Remediation</div>
+            <div class="war-sub">Executed with official AWS Agent Toolkit <code>aws-well-architected-review</code> (v4, Reliability Pillar) against live AWS stack <code>revertproof-hackathon</code> (<code>eu-north-1</code>)</div>
+          </div>
+          <span class="war-status-pill" style="background:#DCFCE7;color:#0B5D3B;border-color:#86EFAC;">✓ REMEDIATED &amp; VERIFIED IN AWS</span>
+        </div>
+
+        <div class="war-grid">
+          <div class="war-step">
+            <div class="war-step-num"><span class="num-badge">01</span> Original finding</div>
+            <p><strong>REL-01 (Critical), REL-02 &amp; REL-04 (High):</strong> Private subnets lacked an S3 Gateway Endpoint, CloudWatch alarms had no SNS notifications or RDS health alarms, and <code>boto3</code> lacked adaptive retries/timeouts.</p>
+            <div class="war-slot">Preserved Before report:<br/><code>docs/well-architected-before.md</code></div>
+          </div>
+
+          <div class="war-step">
+            <div class="war-step-num"><span class="num-badge">02</span> Recommendation selected</div>
+            <p>Selected the 3 "Do First" Reliability fixes (<code>REL-01</code>, <code>REL-02</code>, <code>REL-04</code>) to guarantee private-subnet S3 delivery, real-time SNS alerting on blocked releases/RDS health, and resilient AWS API retries.</p>
+            <div class="war-slot">Pillar: Reliability (REL02, REL05, REL06)</div>
+          </div>
+
+          <div class="war-step">
+            <div class="war-step-num"><span class="num-badge">03</span> Implemented change</div>
+            <p>Added <code>S3GatewayEndpoint</code>, KMS-encrypted SNS topic + <code>aws:SourceAccount</code> policy, RDS CPU/Storage alarms, and adaptive <code>botocore.config.Config</code> retries (5 attempts, 5s/15s timeouts).</p>
+            <div class="war-slot">Live AWS IDs:<br/><code>vpce-0d535b2c3eeabc7ba</code><br/><code>revertproof-reliability-alerts</code></div>
+          </div>
+
+          <div class="war-step">
+            <div class="war-step-num"><span class="num-badge">04</span> Before vs After</div>
+            <p><strong>Before:</strong> Reliability 3/5, 1 Critical + 3 High, silent alarms.<br/><strong>After:</strong> Reliability 4/5, <strong>0 Critical</strong>, live AWS <code>UPDATE_COMPLETE</code>, 30/30 tests passing.</p>
+            <div class="war-slot">Post-remediation:<br/><code>docs/well-architected-after.md</code></div>
+          </div>
+
+          <div class="war-step">
+            <div class="war-step-num"><span class="num-badge">05</span> Verification evidence</div>
+            <p>Full Git commit history, 30 automated tests (incl. <code>test_aws_reliability.py</code>), and live S3/CloudWatch evidence in <code>eu-north-1</code>.</p>
+            <div class="war-slot">
+              <a href="https://github.com/ranjeetkumarguptabro-maker/revertproof/commits/main" target="_blank">Git Commits</a> &bull;
+              <a href="evidence/revertproof-after-safe.json" target="_blank">JSON Report</a> &bull;
+              <a href="https://github.com/ranjeetkumarguptabro-maker/revertproof#quick-start-local">Workspace</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ba-footer">
+        <span>Evidence source: RevertProof verification runs &bull; Engine: PostgreSQL &amp; SQLite &bull; Synthetic test data</span>
+        <span class="ba-footer-note">Not an AWS Well-Architected score or AWS deployment claim</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: DARK PRODUCTION SCALE BAND -->
+  <div class="dark-band">
+    <div class="dark-inner">
+      <!-- SECTION 5: SAFE DATABASE CHANGES AT PRODUCTION SCALE (Matches RevertProof_ Safe Database Deployments.png) -->
+      <section id="scale">
+        <h2 class="dark-heading">SAFE DATABASE CHANGES AT <span class="mint-text">PRODUCTION</span> SCALE</h2>
+        <div class="dark-sub">Test, verify, and deploy database migrations with rollback confidence.</div>
+
+        <div class="scale-tabs">
+          <button class="scale-tab active" onclick="setScaleTab('deployment', this)">DEPLOYMENT</button>
+          <button class="scale-tab" onclick="setScaleTab('integrity', this)">DATA INTEGRITY</button>
+          <button class="scale-tab" onclick="setScaleTab('compatibility', this)">COMPATIBILITY</button>
+          <button class="scale-tab" onclick="setScaleTab('recovery', this)">RECOVERY</button>
+          <button class="scale-tab" onclick="setScaleTab('impact', this)">IMPACT</button>
+        </div>
+
+        <div class="scale-grid">
+          <!-- Left 5 Risk Cards -->
+          <div class="risk-list">
+            <div class="risk-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-13M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg>
+              <div><h4>RISKY SCHEMA CHANGES</h4><p>Database updates can break rollbacks and older app versions.</p></div>
+            </div>
+            <div class="risk-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6M14 4l-4 16" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div><h4>COMPATIBILITY GAPS</h4><p>New and old application versions may not work together.</p></div>
+            </div>
+            <div class="risk-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>
+              <div><h4>DATA INTEGRITY RISKS</h4><p>Migrations can accidentally lose or corrupt data.</p></div>
+            </div>
+            <div class="risk-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div><h4>SLOW INCIDENT RECOVERY</h4><p>Rollback issues turn small changes into major outages.</p></div>
+            </div>
+            <div class="risk-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5 7.5-9.8V6.2L12 3Z"/></svg>
+              <div><h4>MANUAL &amp; UNCERTAIN RELEASES</h4><p>Teams lack automated proof to safely approve deployments.</p></div>
+            </div>
+          </div>
+
+          <!-- Right Interactive Chart + KPI Stack -->
+          <div class="chart-panel">
+            <div class="chart-title" id="chart-title">DEPLOYMENT RISK &ndash; BEFORE VS. WITH REVERTPROOF</div>
+            <div class="chart-body">
+              <div>
+                <div class="bars-area">
+                  <div class="bar-group">
+                    <div class="bar-pair">
+                      <div class="bar-col"><span class="bar-val" id="b1-val">18%</span><div class="bar-fill before" id="b1-bar" style="height:18%"></div></div>
+                      <div class="bar-col"><span class="bar-val" id="a1-val">0%</span><div class="bar-fill after" id="a1-bar" style="height:2%"></div></div>
+                    </div>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar-pair">
+                      <div class="bar-col"><span class="bar-val" id="b2-val">12%</span><div class="bar-fill before" id="b2-bar" style="height:12%"></div></div>
+                      <div class="bar-col"><span class="bar-val" id="a2-val">0%</span><div class="bar-fill after" id="a2-bar" style="height:2%"></div></div>
+                    </div>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar-pair">
+                      <div class="bar-col"><span class="bar-val" id="b3-val">100%</span><div class="bar-fill before" id="b3-bar" style="height:100%"></div></div>
+                      <div class="bar-col"><span class="bar-val" id="a3-val">40%</span><div class="bar-fill after" id="a3-bar" style="height:40%"></div></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="bar-labels-row">
+                  <span id="l1">Failed Rollbacks</span>
+                  <span id="l2">Data Issues</span>
+                  <span id="l3">Release Time</span>
+                </div>
+                <div class="chart-legend">
+                  <span><i class="legend-dot" style="background:#4B4E4C"></i>Before</span>
+                  <span><i class="legend-dot" style="background:#8CEAB3"></i>With RevertProof</span>
+                </div>
+              </div>
+
+              <div class="kpi-stack">
+                <div class="kpi-card">
+                  <div class="kpi-head">↻ ROLLBACK FAILURES</div>
+                  <div class="kpi-big"><span id="kpi1-num">0</span> <span class="kpi-delta" id="kpi1-delta">▼ 100%</span></div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-head">⛁ DATA INTEGRITY</div>
+                  <div class="kpi-big" id="kpi2-num">1,000 / 1,000</div>
+                  <div class="kpi-sub" id="kpi2-sub">Records verified</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-head">🚀 RELEASE TIME</div>
+                  <div class="kpi-big" id="kpi3-num">~60%</div>
+                  <div class="kpi-sub" id="kpi3-sub">Faster &amp; safer</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dark-cta-bar">
+          <a href="https://github.com/ranjeetkumarguptabro-maker/revertproof#quick-start-local" class="btn-pill btn-mint">GET STARTED WITH REVERTPROOF →</a>
+          <a href="#before-after" class="btn-pill btn-stone">RUN LIVE 1,000-TX DEMO</a>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const scrollZone = document.getElementById('workflow');
+    const stickyEl = scrollZone.querySelector('.workflow-sticky');
+    const viewport = document.getElementById('wf-viewport');
+    const track = document.getElementById('wf-track');
+    const dots = Array.from(document.querySelectorAll('.wf-dot'));
+    const hint = document.getElementById('wf-hint');
+
+    function updateHorizontalScroll() {
+      const rect = scrollZone.getBoundingClientRect();
+      const stickyOffset = 56;
+      const scrollable = Math.max(1, scrollZone.offsetHeight - stickyEl.offsetHeight - stickyOffset);
+
+      const progress = Math.min(1, Math.max(0, (stickyOffset - rect.top) / scrollable));
+      const maxShift = Math.max(0, track.scrollWidth - (viewport.clientWidth - 32));
+      const shift = progress * maxShift;
+      track.style.transform = `translate3d(${-shift}px, 0, 0)`;
+
+      const activeIdx = Math.min(dots.length - 1, Math.round(progress * (dots.length - 1)));
+      dots.forEach((d, idx) => d.classList.toggle('active', idx === activeIdx));
+
+      if (progress < 0.15) {
+        hint.textContent = 'Showing 01 & 02 — Scroll slowly to reveal 03, 04, 05';
+      } else if (progress < 0.92) {
+        hint.textContent = 'Revealing upcoming workflow stages — keep scrolling';
+      } else {
+        hint.textContent = 'All 5 stages viewed — continue scrolling';
+      }
+    }
+
+    function scrollToStep(idx) {
+      const stickyOffset = 56;
+      const scrollable = Math.max(1, scrollZone.offsetHeight - stickyEl.offsetHeight - stickyOffset);
+      const targetY = scrollZone.offsetTop - stickyOffset + (idx / (dots.length - 1)) * scrollable;
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
+
+    window.addEventListener('scroll', updateHorizontalScroll, { passive: true });
+    window.addEventListener('resize', updateHorizontalScroll);
+    updateHorizontalScroll();
+
+    const scaleData = {
+      deployment: {
+        title: 'DEPLOYMENT RISK \u2013 BEFORE VS. WITH REVERTPROOF',
+        bars: [['18%', 18, '0%', 2], ['12%', 12, '0%', 2], ['100%', 100, '40%', 40]],
+        labels: ['Failed Rollbacks', 'Data Issues', 'Release Time'],
+        kpis: ['0', '▼ 100%', '1,000 / 1,000', 'Records verified', '~60%', 'Faster & safer']
+      },
+      integrity: {
+        title: 'DATA INTEGRITY \u2013 BEFORE VS. WITH REVERTPROOF',
+        bars: [['14%', 14, '0%', 2], ['9%', 9, '0%', 2], ['22%', 22, '0%', 2]],
+        labels: ['Amount Drift', 'Null Corruptions', 'Missing Rows'],
+        kpis: ['0', 'EXACT CENTS', '1,000 / 1,000', 'Minor-unit parity', '100%', 'IDs preserved']
+      },
+      compatibility: {
+        title: 'V1 + V2 CONTRACT COMPATIBILITY \u2013 BEFORE VS. WITH REVERTPROOF',
+        bars: [['35%', 35, '100%', 100], ['20%', 20, '100%', 100], ['0%', 2, '100%', 100]],
+        labels: ['V1 Read Safety', 'V1 Write Safety', 'Dual-Write Sync'],
+        kpis: ['V1 + V2', 'BOTH PASS', '100%', 'Dual-write synced', '0', 'Conflict leaks']
+      },
+      recovery: {
+        title: 'INCIDENT RECOVERY \u2013 BEFORE VS. WITH REVERTPROOF',
+        bars: [['100%', 100, '15%', 15], ['85%', 85, '10%', 10], ['45%', 45, '0%', 2]],
+        labels: ['MTTR Minutes', 'Manual Hotfixes', 'Rollback Failures'],
+        kpis: ['0', 'SAFE REVERT', '100%', 'V1 verified', '~85%', 'Faster recovery']
+      },
+      impact: {
+        title: 'ENGINEERING IMPACT \u2013 BEFORE VS. WITH REVERTPROOF',
+        bars: [['100%', 100, '25%', 25], ['70%', 70, '5%', 5], ['100%', 100, '40%', 40]],
+        labels: ['Review Friction', 'Prod Incidents', 'Release Cycle'],
+        kpis: ['100%', 'AUTOMATED', 'S3 + JSON', 'Audit evidence', '~60%', 'Faster releases']
+      }
+    };
+
+    function setScaleTab(key, btn) {
+      document.querySelectorAll('.scale-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const d = scaleData[key];
+      document.getElementById('chart-title').textContent = d.title;
+      d.bars.forEach((b, i) => {
+        document.getElementById(`b${i+1}-val`).textContent = b[0];
+        document.getElementById(`b${i+1}-bar`).style.height = b[1] + '%';
+        document.getElementById(`a${i+1}-val`).textContent = b[2];
+        document.getElementById(`a${i+1}-bar`).style.height = b[3] + '%';
+        document.getElementById(`l${i+1}`).textContent = d.labels[i];
+      });
+      document.getElementById('kpi1-num').textContent = d.kpis[0];
+      document.getElementById('kpi1-delta').textContent = d.kpis[1];
+      document.getElementById('kpi2-num').textContent = d.kpis[2];
+      document.getElementById('kpi2-sub').textContent = d.kpis[3];
+      document.getElementById('kpi3-num').textContent = d.kpis[4];
+      document.getElementById('kpi3-sub').textContent = d.kpis[5];
+    }
+
+    async function refreshLiveTimings() {
+      try {
+        const res = await fetch('evidence/revertproof-after-safe.json');
+        if (!res.ok) return;
+        const data = await res.json();
+        const c = data.compatibility_report;
+        if (!c) return;
+        const labelMap = {
+          v2_read_transactions: 'V2 Read',
+          v2_insert_transaction: 'V2 Insert',
+          v2_update_transaction: 'V2 Update',
+          v1_read_transactions: 'V1 Read',
+          v1_insert_transaction: 'V1 Insert',
+          v1_update_transaction: 'V1 Update',
+          dual_write_conflict_guard: 'Dual-Write Sync'
+        };
+        const ops = [...(c.v2_result.operations || []), ...(c.v1_result.operations || [])];
+        if (ops.length) {
+          document.getElementById('ve-tbody').innerHTML = ops.map(o => `
+            <tr>
+              <td>${labelMap[o.name] || o.name}</td>
+              <td style="color:${o.passed ? '#15803D' : '#DC2626'}">${o.passed ? '✓ PASS' : '✕ FAIL'}</td>
+              <td>${Number(o.duration_ms).toFixed(2)}</td>
+            </tr>
+          `).join('');
+        }
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>

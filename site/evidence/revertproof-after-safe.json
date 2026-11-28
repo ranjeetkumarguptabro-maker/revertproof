@@ -1,0 +1,165 @@
+{
+  "run_id": "rp-20261128-145757-bd7102",
+  "created_at": "2026-11-28T14:57:57.723175+00:00",
+  "commit_sha": "3ce077a",
+  "domain": "banking",
+  "scenario": "after_safe_expand_banking_migration",
+  "engine": "sqlite",
+  "migration_file": "sql/safe_expand.sql",
+  "fixture_count": 1000,
+  "decision": "PASS",
+  "exit_code": 0,
+  "rollback_classification": "SAFE_ROLLBACK",
+  "reason": "ROLLBACK COMPATIBILITY VERIFIED: V1 & V2 contracts passed and 1000/1000 synthetic records preserved with exact parity.",
+  "checks": {
+    "scanner": "CLEAN",
+    "v2_compatibility": "PASS",
+    "v1_rollback_compatibility": "PASS",
+    "dual_write_sync": "PASS",
+    "transaction_integrity": "PASS"
+  },
+  "scan_report": {
+    "migration_file": "sql/safe_expand.sql",
+    "scanned_at": "2026-11-28T14:57:57.712814+00:00",
+    "highest_severity": "SAFE",
+    "rollback_classification": "SAFE_ROLLBACK",
+    "findings": [],
+    "disclaimer": "Static SQL scanning is a heuristic early-warning layer and cannot prove runtime compatibility alone. Always combine with execution-based V1/V2 compatibility and data integrity tests against an isolated database."
+  },
+  "compatibility_report": {
+    "domain": "banking",
+    "engine": "sqlite",
+    "schema_name": "rp_demo",
+    "fixture_count": 1000,
+    "migration_applied": true,
+    "migration_error": null,
+    "v2_result": {
+      "app_version": "V2",
+      "status": "PASS",
+      "operations": [
+        {
+          "name": "v2_read_transactions",
+          "operation_type": "READ",
+          "passed": true,
+          "duration_ms": 0.74,
+          "rows_affected": 1000,
+          "error": null,
+          "details": "V2 read 1000 transactions in new format"
+        },
+        {
+          "name": "v2_insert_transaction",
+          "operation_type": "INSERT",
+          "passed": true,
+          "duration_ms": 0.17,
+          "rows_affected": 1,
+          "error": null,
+          "details": "V2 inserted TX_V2_PROBE (4599 minor EUR) and synced legacy columns"
+        },
+        {
+          "name": "v2_update_transaction",
+          "operation_type": "UPDATE",
+          "passed": true,
+          "duration_ms": 0.08,
+          "rows_affected": 1,
+          "error": null,
+          "details": "V2 updated TX_V2_PROBE -> 5125 minor units; legacy amount synced to 51.25"
+        }
+      ],
+      "summary": "V2 read/write contracts passed"
+    },
+    "v1_result": {
+      "app_version": "V1",
+      "status": "PASS",
+      "operations": [
+        {
+          "name": "v1_read_transactions",
+          "operation_type": "READ",
+          "passed": true,
+          "duration_ms": 0.73,
+          "rows_affected": 1001,
+          "error": null,
+          "details": "V1 read 1001 rows including V2-written TX_V2_PROBE"
+        },
+        {
+          "name": "v1_insert_transaction",
+          "operation_type": "INSERT",
+          "passed": true,
+          "duration_ms": 0.07,
+          "rows_affected": 1,
+          "error": null,
+          "details": "V1 inserted TX_V1_ROLLBACK (77.40 EUR); V2 columns synced to 7740 EUR"
+        },
+        {
+          "name": "v1_update_transaction",
+          "operation_type": "UPDATE",
+          "passed": true,
+          "duration_ms": 0.03,
+          "rows_affected": 1,
+          "error": null,
+          "details": "V1 updated TX_V1_ROLLBACK -> 88.90 EUR; V2 amount_minor synced to 8890"
+        },
+        {
+          "name": "dual_write_conflict_guard",
+          "operation_type": "DUAL_WRITE_CONFLICT",
+          "passed": true,
+          "duration_ms": 0.05,
+          "rows_affected": 0,
+          "error": null,
+          "details": "Conflicting dual-write (10.00 vs 9999 minor) correctly rejected"
+        }
+      ],
+      "summary": "V1 rollback read/write contracts passed"
+    },
+    "dual_write_verified": true,
+    "rollback_verified": true
+  },
+  "integrity_report": {
+    "status": "PASS",
+    "domain": "banking",
+    "total_expected": 1000,
+    "total_actual": 1000,
+    "records_preserved": 1000,
+    "missing_ids": [],
+    "duplicate_ids": [],
+    "null_violations": 0,
+    "amount_mismatches": 0,
+    "currency_mismatches": 0,
+    "timestamp_mismatches": 0,
+    "field_mismatches": 0,
+    "mismatches": [],
+    "summary": "All 1000/1000 synthetic transactions preserved with exact minor-unit amounts, currencies, and timestamps."
+  },
+  "guidance": {
+    "rollback_classification": "SAFE_ROLLBACK",
+    "rationale": "Both V1 and V2 read/write contracts passed with bidirectional dual-write synchronisation and exact data integrity parity. Rolling back application code to V1 is proven safe for the tested workload.",
+    "stages": [
+      {
+        "stage": "Stage 1 \u2014 Expand",
+        "title": "Add minor-unit columns without dropping legacy fields",
+        "description": "Add amount_minor (BIGINT) and currency_code (CHAR(3)) while keeping legacy amount (NUMERIC) and currency (CHAR(3)).",
+        "sql_example": "ALTER TABLE transactions\n  ADD COLUMN amount_minor BIGINT,\n  ADD COLUMN currency_code CHAR(3);"
+      },
+      {
+        "stage": "Stage 2 \u2014 Backfill & Dual-Write Sync",
+        "title": "Backfill exact minor units and attach bidirectional trigger",
+        "description": "Backfill existing rows with ROUND(amount * 100)::BIGINT and synchronise V1/V2 INSERTs and UPDATEs in the same DB transaction.",
+        "sql_example": "UPDATE transactions\nSET amount_minor = ROUND(amount * 100)::BIGINT,\n    currency_code = TRIM(currency);\n-- Plus BEFORE INSERT OR UPDATE dual-write trigger rejecting conflicts"
+      },
+      {
+        "stage": "Stage 3 \u2014 Compatibility Window",
+        "title": "Verify V1 + V2 reads/writes and exact financial parity",
+        "description": "Deploy V2 while keeping V1 rollback-ready. Verify 100% of transaction IDs, minor-unit amounts, currencies, and timestamps.",
+        "sql_example": "revertproof verify sql/safe_expand.sql --domain banking --fixtures 1000"
+      },
+      {
+        "stage": "Stage 4 \u2014 Contract Later",
+        "title": "Remove legacy columns in a separate later release",
+        "description": "Only after V1 is permanently retired and no longer a rollback target, run sql/safe_contract.sql (classified ROLL_FORWARD_ONLY).",
+        "sql_example": "ALTER TABLE transactions DROP COLUMN amount, DROP COLUMN currency;"
+      }
+    ]
+  },
+  "aws_artifacts": {},
+  "sanitized": true,
+  "data_notice": "Synthetic test records only \u2014 no real customer or production data."
+}

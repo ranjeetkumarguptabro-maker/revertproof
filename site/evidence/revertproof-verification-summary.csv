@@ -1,0 +1,3 @@
+scenario,domain,engine,fixtures,decision,exit_code,rollback_classification,v1_compatibility,v2_compatibility,dual_write_sync,records_preserved,amount_mismatches,missing_ids,duplicate_ids
+before_unsafe_banking_migration,banking,sqlite,1000,FAIL,1,ROLL_FORWARD_ONLY,FAIL,PASS,NOT_VERIFIED,0,0,0,0
+after_safe_expand_banking_migration,banking,sqlite,1000,PASS,0,SAFE_ROLLBACK,PASS,PASS,PASS,1000,0,0,0

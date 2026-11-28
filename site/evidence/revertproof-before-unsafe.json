@@ -1,0 +1,183 @@
+{
+  "run_id": "rp-20261128-145757-64be9e",
+  "created_at": "2026-11-28T14:57:57.702204+00:00",
+  "commit_sha": "3ce077a",
+  "domain": "banking",
+  "scenario": "before_unsafe_banking_migration",
+  "engine": "sqlite",
+  "migration_file": "sql/unsafe_v2.sql",
+  "fixture_count": 1000,
+  "decision": "FAIL",
+  "exit_code": 1,
+  "rollback_classification": "ROLL_FORWARD_ONLY",
+  "reason": "UNSAFE ROLLBACK BLOCKED: Application V2 works, but rolling back to V1 FAILS \u2014 V1 rollback FAILED: OperationalError: no such column: currency; OperationalError: table transactions has no column named currency",
+  "checks": {
+    "scanner": "CRITICAL_FINDING",
+    "v2_compatibility": "PASS",
+    "v1_rollback_compatibility": "FAIL",
+    "dual_write_sync": "NOT_VERIFIED",
+    "transaction_integrity": "NOT_RUN"
+  },
+  "scan_report": {
+    "migration_file": "sql/unsafe_v2.sql",
+    "scanned_at": "2026-11-28T14:57:57.694103+00:00",
+    "highest_severity": "CRITICAL",
+    "rollback_classification": "ROLL_FORWARD_ONLY",
+    "findings": [
+      {
+        "rule_id": "ALTER_COLUMN_TYPE",
+        "severity": "CRITICAL",
+        "line_number": 6,
+        "statement": "ALTER TABLE transactions ALTER COLUMN amount TYPE JSONB USING jsonb_build_object( 'value_minor', ROUND(amount * 100)::BIGINT, 'currency', TRIM(currency) );",
+        "explanation": "Changes a column's data type in place (e.g., NUMERIC -> JSONB or VARCHAR -> INT). Previous application versions expecting the old type will fail to parse or write rows.",
+        "affected_versions": [
+          "V1 (previous application)"
+        ],
+        "recommendation": "Add a new column with the target type (e.g., amount_minor BIGINT), backfill exact values, keep both columns synchronised via dual-write, and contract later.",
+        "suppressed": false,
+        "suppression_note": null
+      },
+      {
+        "rule_id": "DROP_COLUMN",
+        "severity": "CRITICAL",
+        "line_number": 13,
+        "statement": "ALTER TABLE transactions DROP COLUMN currency;",
+        "explanation": "Removes a column that the previous application version (V1) may still SELECT, INSERT, or UPDATE. Rolling back application code to V1 will fail.",
+        "affected_versions": [
+          "V1 (previous application)"
+        ],
+        "recommendation": "Use Expand-and-Contract: retain the legacy column during the V2 rollout window, dual-write both columns, and drop the legacy column only in a later Contract release.",
+        "suppressed": false,
+        "suppression_note": null
+      }
+    ],
+    "disclaimer": "Static SQL scanning is a heuristic early-warning layer and cannot prove runtime compatibility alone. Always combine with execution-based V1/V2 compatibility and data integrity tests against an isolated database."
+  },
+  "compatibility_report": {
+    "domain": "banking",
+    "engine": "sqlite",
+    "schema_name": "rp_demo",
+    "fixture_count": 1000,
+    "migration_applied": true,
+    "migration_error": null,
+    "v2_result": {
+      "app_version": "V2",
+      "status": "PASS",
+      "operations": [
+        {
+          "name": "v2_read_transactions",
+          "operation_type": "READ",
+          "passed": true,
+          "duration_ms": 0.69,
+          "rows_affected": 1000,
+          "error": null,
+          "details": "V2 read 1000 transactions in new format"
+        },
+        {
+          "name": "v2_insert_transaction",
+          "operation_type": "INSERT",
+          "passed": true,
+          "duration_ms": 0.02,
+          "rows_affected": 1,
+          "error": null,
+          "details": "V2 inserted TX_V2_PROBE in JSON format"
+        },
+        {
+          "name": "v2_update_transaction",
+          "operation_type": "UPDATE",
+          "passed": true,
+          "duration_ms": 0.01,
+          "rows_affected": 1,
+          "error": null,
+          "details": "V2 updated TX_V2_PROBE JSON amount"
+        }
+      ],
+      "summary": "V2 read/write contracts passed"
+    },
+    "v1_result": {
+      "app_version": "V1",
+      "status": "FAIL",
+      "operations": [
+        {
+          "name": "v1_read_transactions",
+          "operation_type": "READ",
+          "passed": false,
+          "duration_ms": 0.01,
+          "rows_affected": 0,
+          "error": "OperationalError: no such column: currency",
+          "details": null
+        },
+        {
+          "name": "v1_insert_transaction",
+          "operation_type": "INSERT",
+          "passed": false,
+          "duration_ms": 0.01,
+          "rows_affected": 0,
+          "error": "OperationalError: table transactions has no column named currency",
+          "details": null
+        },
+        {
+          "name": "v1_update_transaction",
+          "operation_type": "UPDATE",
+          "passed": true,
+          "duration_ms": 0.0,
+          "rows_affected": 0,
+          "error": null,
+          "details": "V1 updated TX_V1_ROLLBACK -> 88.90 EUR; V2 amount_minor synced to 8890"
+        }
+      ],
+      "summary": "V1 rollback FAILED: OperationalError: no such column: currency; OperationalError: table transactions has no column named currency"
+    },
+    "dual_write_verified": false,
+    "rollback_verified": false
+  },
+  "integrity_report": {
+    "status": "NOT_RUN",
+    "domain": "banking",
+    "total_expected": 1000,
+    "total_actual": 0,
+    "records_preserved": 0,
+    "missing_ids": [],
+    "duplicate_ids": [],
+    "null_violations": 0,
+    "amount_mismatches": 0,
+    "currency_mismatches": 0,
+    "timestamp_mismatches": 0,
+    "field_mismatches": 0,
+    "mismatches": [],
+    "summary": "Blocked: legacy `currency` column missing; V1/V2 parity cannot be reconciled."
+  },
+  "guidance": {
+    "rollback_classification": "ROLL_FORWARD_ONLY",
+    "rationale": "Application V1 cannot operate against this migrated schema (e.g., dropped or retyped column). Code rollback to V1 WILL FAIL. Use Expand-and-Contract instead, or treat this release strictly as roll-forward-only with an explicit recovery plan.",
+    "stages": [
+      {
+        "stage": "Stage 1 \u2014 Expand",
+        "title": "Add minor-unit columns without dropping legacy fields",
+        "description": "Add amount_minor (BIGINT) and currency_code (CHAR(3)) while keeping legacy amount (NUMERIC) and currency (CHAR(3)).",
+        "sql_example": "ALTER TABLE transactions\n  ADD COLUMN amount_minor BIGINT,\n  ADD COLUMN currency_code CHAR(3);"
+      },
+      {
+        "stage": "Stage 2 \u2014 Backfill & Dual-Write Sync",
+        "title": "Backfill exact minor units and attach bidirectional trigger",
+        "description": "Backfill existing rows with ROUND(amount * 100)::BIGINT and synchronise V1/V2 INSERTs and UPDATEs in the same DB transaction.",
+        "sql_example": "UPDATE transactions\nSET amount_minor = ROUND(amount * 100)::BIGINT,\n    currency_code = TRIM(currency);\n-- Plus BEFORE INSERT OR UPDATE dual-write trigger rejecting conflicts"
+      },
+      {
+        "stage": "Stage 3 \u2014 Compatibility Window",
+        "title": "Verify V1 + V2 reads/writes and exact financial parity",
+        "description": "Deploy V2 while keeping V1 rollback-ready. Verify 100% of transaction IDs, minor-unit amounts, currencies, and timestamps.",
+        "sql_example": "revertproof verify sql/safe_expand.sql --domain banking --fixtures 1000"
+      },
+      {
+        "stage": "Stage 4 \u2014 Contract Later",
+        "title": "Remove legacy columns in a separate later release",
+        "description": "Only after V1 is permanently retired and no longer a rollback target, run sql/safe_contract.sql (classified ROLL_FORWARD_ONLY).",
+        "sql_example": "ALTER TABLE transactions DROP COLUMN amount, DROP COLUMN currency;"
+      }
+    ]
+  },
+  "aws_artifacts": {},
+  "sanitized": true,
+  "data_notice": "Synthetic test records only \u2014 no real customer or production data."
+}
