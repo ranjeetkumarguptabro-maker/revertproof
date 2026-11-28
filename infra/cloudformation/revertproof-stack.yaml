@@ -234,13 +234,50 @@ Resources:
                 aws:SecureTransport: false
 
   # ------------------------------------------------------------------
-  # 5. Amazon CloudWatch Logs, KMS-Encrypted SNS Alerts & Health Alarms (REL-02 Remediation)
+  # 5. Amazon CloudWatch Logs, CMK KMS-Encrypted SNS Alerts & Health Alarms (REL-02 Remediation)
   # ------------------------------------------------------------------
+  AlertsKmsKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Customer-managed KMS key for RevertProof SNS alerts (allows CloudWatch Alarms publish)
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+          - Sid: AllowCloudWatchAlarmsEncrypt
+            Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey*
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+          - Sid: AllowSNSEncrypt
+            Effect: Allow
+            Principal:
+              Service: sns.amazonaws.com
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey*
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
   RevertProofAlertsTopic:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: !Sub '${ProjectName}-reliability-alerts'
-      KmsMasterKeyId: alias/aws/sns
+      KmsMasterKeyId: !Ref AlertsKmsKey
 
   AlertsTopicPolicy:
     Type: AWS::SNS::TopicPolicy

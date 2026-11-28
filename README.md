@@ -147,16 +147,19 @@ PYTHONPATH=src pytest -v --cov=revertproof
 | **Module 6: Homepage & 10-Tab Product Workspace** (FastAPI backend + `/` landing page + `/app` workspace) | `src/revertproof/dashboard.py`, `src/revertproof/static/home.html`, `src/revertproof/static/index.html` | **IMPLEMENTED AND TESTED** |
 | **Real GitHub Integration** (REST API v3, PR migration detection, Commit Status, PR comments, HMAC-SHA256 webhooks) | `src/revertproof/github_integration.py` | **IMPLEMENTED AND TESTED** |
 | **Security, Auth, RBAC, Production-DB Guard & Audit Logs** (PBKDF2-SHA256, HMAC tokens, `X-API-Key`, masked URLs, path-traversal guard) | `src/revertproof/auth.py`, `src/revertproof/safety_guard.py`, `src/revertproof/store.py` | **IMPLEMENTED AND TESTED** |
-| **AWS Infrastructure-as-Code** (Private VPC, Private RDS PG16 + `rds.force_ssl=1`, Secrets Manager, S3 TLS-only bucket, CodeBuild, CodePipeline, CloudWatch) | `infra/cloudformation/revertproof-stack.yaml` | **IMPLEMENTED BUT NOT TESTED** *(ready for AWS account deployment)* |
-| **Official AWS Agent Toolkit Well-Architected Review** | `docs/well-architected-guide.md` | **NOT IMPLEMENTED** *(must be run externally with official Agent Toolkit skill)* |
+| **AWS Infrastructure-as-Code** (Private VPC, S3 Gateway Endpoint, Private RDS PG16 + `rds.force_ssl=1`, Secrets Manager, S3 TLS-only bucket, CodeBuild, CMK KMS-encrypted SNS + CloudWatch Alarms) | `infra/cloudformation/revertproof-stack.yaml` | **IMPLEMENTED, DEPLOYED & VERIFIED IN AWS (`eu-north-1`)** |
+| **AWS Agent Toolkit Well-Architected Review & Reliability Remediation** (`REL-01`, `REL-02`, `REL-04`) | `docs/well-architected-before.md`, `docs/well-architected-after.md` | **IMPLEMENTED & VERIFIED** *(sanitized Before/After evidence, live CloudWatch→SNS alarm transition verified)* |
 
 ---
 
-## Actual Verified Test Results
+## Actual Verified Test & Live AWS Results
 
 - **Linter (`ruff check src tests`):** `All checks passed!`
-- **Test Suite (`pytest -v --cov=revertproof`):** **28/28 passed** (including `test_scanner.py`, `test_compatibility_and_dual_write.py`, `test_integrity.py`, `test_gate_and_dashboard.py`, and `test_product_platform.py`).
-- **Production Hardening Roadmap (Honest Assessment):** Before multi-tenant enterprise rollout, replace local SQLite `StateStore` with an external PostgreSQL metadata database, integrate OIDC/SSO, enable Secrets Manager KMS CMK rotation, add VPC Interface Endpoints for zero-internet CodeBuild egress, and add multi-replica rate limiting.
+- **Test Suite (`pytest -v`):** **30/30 passed** across both **real PostgreSQL** and local SQLite (including `test_aws_reliability.py`, `test_scanner.py`, `test_compatibility_and_dual_write.py`, `test_integrity.py`, `test_gate_and_dashboard.py`, and `test_product_platform.py`).
+- **Live AWS Verification (`eu-north-1`, stack `revertproof-hackathon`):**
+  - CloudFormation stack **`UPDATE_COMPLETE`** with Private RDS PostgreSQL 16, S3 Gateway VPC Endpoint, Secrets Manager, S3 TLS-only Evidence Bucket (4 live JSON/HTML reports verified), CodeBuild, and CloudWatch Alarms (`DeploymentBlockedAlarm`, `RDSLowStorageAlarm`, `RDSHighCPUAlarm`) wired to a Customer-Managed KMS-encrypted SNS topic (`AlertsKmsKey` + `revertproof-reliability-alerts`).
+  - **Live Website (GitHub Pages):** https://ranjeetkumarguptabro-maker.github.io/revertproof/
+- **Production Hardening Roadmap (Honest Assessment):** Before multi-tenant enterprise rollout, enable `MultiAZ` on RDS (`REL-03`), replace local SQLite `StateStore` with an external PostgreSQL metadata database (`REL-06`), integrate OIDC/SSO, and add multi-replica rate limiting.
 
 ---
 

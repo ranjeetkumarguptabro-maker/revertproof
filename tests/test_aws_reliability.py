@@ -29,9 +29,11 @@ def test_rel01_and_rel02_cloudformation_reliability_controls_present() -> None:
     assert "VpcEndpointType: Gateway" in text
     assert "com.amazonaws.${AWS::Region}.s3" in text
 
-    # REL-02: KMS-encrypted SNS topic + SourceAccount policy + AlarmActions + RDS health alarms
+    # REL-02: CMK KMS-encrypted SNS topic + SourceAccount policy + AlarmActions + RDS health alarms
+    assert "AlertsKmsKey:" in text
+    assert "EnableKeyRotation: true" in text
     assert "RevertProofAlertsTopic:" in text
-    assert "KmsMasterKeyId: alias/aws/sns" in text
+    assert "KmsMasterKeyId: !Ref AlertsKmsKey" in text
     assert "AlertsTopicPolicy:" in text
     assert "aws:SourceAccount:" in text
     assert "AlarmActions:" in text

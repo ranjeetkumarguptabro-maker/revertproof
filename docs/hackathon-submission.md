@@ -16,18 +16,18 @@ When a developer submits a database migration alongside application V2, RevertPr
 5. **Blocks unsafe deployments** with a non-zero exit code in AWS CodeBuild/CodePipeline and persists JSON + HTML evidence reports to Amazon S3.
 
 ### Well-Architected Review Section (Verified Live in AWS `eu-north-1`)
-- **Skill Used:** Official AWS Agent Toolkit `aws-well-architected-review` (v4, Reliability Pillar scope, disclosed degraded title-based run — preserved in `docs/well-architected-before.md` & `docs/well-architected-after.md`)
-- **Recommendations Surfaced & Selected:**
-  1. **`REL-01` (Critical):** Private VPC subnets (`PrivateRouteTable`) lacked an S3 Gateway Endpoint for `SafetyGateCodeBuild`.
-  2. **`REL-02` (High):** `DeploymentBlockedAlarm` had no SNS `AlarmActions`, only monitored `Domain=banking`, and no RDS health alarms existed.
-  3. **`REL-04` (High):** `boto3` clients in `src/revertproof/aws_integration.py` lacked adaptive retry backoff and explicit timeouts.
-- **What We Changed:**
-  - Added `S3GatewayEndpoint` (`vpce-0d535b2c3eeabc7ba`) to `PrivateRouteTable` with least-privilege bucket policy.
-  - Added KMS-encrypted `RevertProofAlertsTopic` (`arn:aws:sns:eu-north-1:190936935872:revertproof-reliability-alerts`) with `aws:SourceAccount` policy, wired to `DeploymentBlockedAlarm` (`Domain=all`), `RDSLowStorageAlarm`, and `RDSHighCPUAlarm`.
+- **Skill Used:** Official AWS Agent Toolkit `aws-well-architected-review` (v4, Reliability Pillar; canonical BP IDs verified against live `docs.aws.amazon.com/wellarchitected/latest/reliability-pillar` — sanitized reports in `docs/well-architected-before.md` & `docs/well-architected-after.md`)
+- **Primary Recommendations Surfaced & Implemented:**
+  1. **`REL-01` (Critical — `REL02-BP01`):** Private VPC subnets (`PrivateRouteTable`) lacked an S3 Gateway Endpoint for `SafetyGateCodeBuild`.
+  2. **`REL-02` (High — `REL06-BP01`, `REL06-BP03`):** `DeploymentBlockedAlarm` had no SNS `AlarmActions`, only monitored `Domain=banking`, and no RDS health alarms existed.
+  3. **`REL-04` (High — `REL05-BP03`):** `boto3` clients in `src/revertproof/aws_integration.py` lacked adaptive retry backoff and explicit timeouts.
+- **What We Changed (and a Real Live-Testing Catch!):**
+  - Added `S3GatewayEndpoint` to `PrivateRouteTable` with least-privilege bucket policy.
+  - Added **Customer-Managed KMS Key (`AlertsKmsKey`, rotation enabled)** + KMS-encrypted `RevertProofAlertsTopic` (`revertproof-reliability-alerts`) with `aws:SourceAccount` policy, wired to `DeploymentBlockedAlarm` (`Domain=all`), `RDSLowStorageAlarm`, and `RDSHighCPUAlarm`. *(When we triggered a live `OK → ALARM` test on `revertproof-deployment-blocked`, CloudWatch initially logged `Failed to execute action` against AWS-managed `alias/aws/sns` because `alias/aws/sns` denies `cloudwatch.amazonaws.com` KMS encryption; migrating to `AlertsKmsKey` with explicit CloudWatch KMS permissions fixed real delivery!)*
   - Added shared `get_aws_client_config()` (`max_attempts=5`, `mode="adaptive"`, `connect_timeout=5`, `read_timeout=15`) across Secrets Manager, S3, and CloudWatch clients + `tests/test_aws_reliability.py`.
 - **Measured Before vs. After:**
-  - **Before:** Reliability `3/5` (`1 Critical`, `3 High`), 28 tests, silent alarms.
-  - **After:** Reliability `4/5` (`0 Critical`), `revertproof-hackathon` stack `UPDATE_COMPLETE` in `eu-north-1`, **30/30 tests passing** (`ruff check` clean), live S3 + CloudWatch evidence verified.
+  - **Before:** Reliability `3/5` (`1 Critical`, `3 High`), 28 tests, silent CloudWatch alarms with no SNS actions.
+  - **After:** Reliability `4/5` (`0 Critical`), `revertproof-hackathon` stack `UPDATE_COMPLETE` in `eu-north-1`, live CloudWatch `OK → ALARM` action verified, **30/30 tests passing** (`ruff check` clean) on both PostgreSQL and SQLite, live S3 + CloudWatch evidence verified.
 
 ---
 
